@@ -60,9 +60,11 @@ class GeminiLLM(BaseLLM):
         api_key: Optional[str] = None,
         model_name: Optional[str] = None,
     ):
-        # GEMINI_API_KEY and GEMINI_MODEL come only from environment variables (HF Space secrets)
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY")
-        self.model_name = model_name or os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")
+        # GEMINI_API_KEY and GEMINI_MODEL come only from environment variables
+        raw_key = api_key or os.getenv("GEMINI_API_KEY") or ""
+        self.api_key = raw_key.strip()
+        raw_model = model_name or os.getenv("GEMINI_MODEL") or "gemini-flash-lite-latest"
+        self.model_name = raw_model.strip()
         self.client = None
 
         # Fail fast with a clear error if GEMINI_API_KEY is missing. Never read or log the key.
