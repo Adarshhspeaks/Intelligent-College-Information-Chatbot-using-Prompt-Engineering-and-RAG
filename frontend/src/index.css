@@ -121,12 +121,14 @@ html, body {
 /* Accessible Focus Rings (:focus-visible only, no outline on click) */
 button:focus:not(:focus-visible),
 a:focus:not(:focus-visible),
-textarea:focus:not(:focus-visible) {
+textarea:focus:not(:focus-visible),
+textarea:focus,
+textarea:focus-visible {
   outline: none !important;
+  box-shadow: none !important;
 }
 
 button:focus-visible,
-textarea:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--accent);
@@ -818,12 +820,14 @@ a:hover .text-roll-secondary,
   line-height: 1.65;
   letter-spacing: -0.005em;
   max-width: 62ch;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
 
 .editorial-paragraph {
   margin-bottom: 14px;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -835,6 +839,9 @@ a:hover .text-roll-secondary,
 /* Word Reveal Animation Elements */
 .reveal-word {
   display: inline-block;
+  margin-right: 0.25em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   will-change: transform, opacity, filter;
 }
 
@@ -1035,15 +1042,17 @@ a:hover .text-roll-secondary,
 }
 
 .input-bar:focus-within {
-  border-color: var(--border-focus);
+  border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent-border);
 }
 
 .chat-textarea {
   flex: 1;
   background: transparent;
-  border: none;
-  outline: none;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  -webkit-appearance: none;
   color: var(--text-main);
   font-family: var(--font-sans);
   font-size: 0.95rem;
@@ -1051,6 +1060,13 @@ a:hover .text-roll-secondary,
   resize: none;
   max-height: 160px;
   padding: 4px 0;
+}
+
+.chat-textarea:focus,
+.chat-textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
 }
 
 .chat-textarea::placeholder {

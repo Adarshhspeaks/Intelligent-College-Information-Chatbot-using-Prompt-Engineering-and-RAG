@@ -31,7 +31,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.rag import answer
+from backend.rag import answer, init_rag_pipeline
 from backend.llm import get_llm, BaseLLM, MockLLM
 
 
@@ -150,36 +150,60 @@ def run_evaluation(
     provider: str = "gemini",
     delay: float = 1.0,
     versions: Optional[List[str]] = None,
+    questions_file: str = "evaluation/questions.json",
+    tag: Optional[str] = None,
 ):
     """
     Main evaluation workflow:
-    Iterates over questions.json for requested prompt versions (v1, v2, v3, v4),
+    Iterates over questions for requested prompt versions (v1, v2, v3, v4),
     evaluates using LLM-as-judge, and exports metrics.
     If evaluating a subset of versions (e.g. only v4), merges rows into existing results.csv.
     """
     if versions is None:
         versions = ["v1", "v2", "v3", "v4"]
 
-    questions_path = ROOT_DIR / "evaluation" / "questions.json"
-    if not questions_path.exists():
-        print(f"[Error] {questions_path} does not exist.")
+    # Determine tag for output files so English results are never overwritten
+    clean_tag = ""
+    if tag:
+        clean_tag = tag.strip().lstrip("_").lstrip("-")
+    else:
+        q_stem = Path(questions_file).stem
+        if q_stem.startswith("questions_") and len(q_stem) > len("questions_"):
+            clean_tag = q_stem[len("questions_"):]
+
+    csv_filename = f"results_{clean_tag}.csv" if clean_tag else "results.csv"
+    summary_filename = f"eval_summary_{clean_tag}.md" if clean_tag else "eval_summary.md"
+
+    csv_path = ROOT_DIR / "evaluation" / csv_filename
+    summary_md_path = ROOT_DIR / "evaluation" / summary_filename
+
+    q_path = Path(questions_file)
+    if not q_path.is_absolute():
+        q_path = ROOT_DIR / q_path
+
+    if not q_path.exists():
+        print(f"[Error] {q_path} does not exist.")
         return
 
-    with open(questions_path, "r", encoding="utf-8") as f:
+    with open(q_path, "r", encoding="utf-8") as f:
         questions = json.load(f)
 
     if limit and limit < len(questions):
         questions = questions[:limit]
 
     print(f"\n{'='*70}")
-    print(f"Starting Evaluation on {len(questions)} College Questions")
+    print(f"Starting Evaluation on {len(questions)} Questions ({Path(questions_file).name})")
     print(f"Target Versions: {', '.join(versions)}")
+    if clean_tag:
+        print(f"Tag: '{clean_tag}' -> Outputs: {csv_filename}, {summary_filename}")
     print(f"{'='*70}\n")
+
+    # Call init_rag_pipeline once at startup so embedding-model cold start is never counted in latency
+    init_rag_pipeline(provider=provider)
 
     judge_llm = get_llm(provider=provider)
 
     # Load existing CSV rows if present so we can merge
-    csv_path = ROOT_DIR / "evaluation" / "results.csv"
     existing_rows_map = {}
     ordered_keys = []
 
@@ -188,12 +212,15 @@ def run_evaluation(
             with open(csv_path, "r", encoding="utf-8") as f:
                 reader = csv.DictReader(f)
                 for r in reader:
-                    key = (r.get("question_id"), r.get("version"))
+                    # Default new columns for older rows
+                    for col in ["top_score", "llm_calls", "retries"]:
+                        r.setdefault(col, "")
+                    key = (str(r.get("question_id")), r.get("version"))
                     existing_rows_map[key] = r
                     if key not in ordered_keys:
                         ordered_keys.append(key)
         except Exception as e:
-            print(f"[Notice] Could not parse existing results.csv for merging: {e}")
+            print(f"[Notice] Could not parse existing {csv_filename} for merging: {e}")
 
     for idx, item in enumerate(questions, 1):
         q_id = item["id"]
@@ -217,6 +244,19 @@ def run_evaluation(
                 version=v,
             )
 
+            # For v4, record top_score, llm_calls, and retries; leave empty for v1-v3
+            if v == "v4":
+                top_score_val = res.get("top_score")
+                top_score_str = str(top_score_val) if top_score_val is not None else ""
+                llm_calls_val = res.get("llm_calls")
+                llm_calls_str = str(llm_calls_val) if llm_calls_val is not None else ""
+                retries_val = res.get("retries")
+                retries_str = str(retries_val) if retries_val is not None else ""
+            else:
+                top_score_str = ""
+                llm_calls_str = ""
+                retries_str = ""
+
             record = {
                 "question_id": q_id,
                 "category": category,
@@ -229,9 +269,12 @@ def run_evaluation(
                 "hallucination": hal,
                 "latency_sec": latency,
                 "judge_reason": reason,
+                "top_score": top_score_str,
+                "llm_calls": llm_calls_str,
+                "retries": retries_str,
             }
 
-            key = (q_id, v)
+            key = (str(q_id), v)
             existing_rows_map[key] = record
             if key not in ordered_keys:
                 ordered_keys.append(key)
@@ -245,7 +288,7 @@ def run_evaluation(
     fieldnames = [
         "question_id", "category", "question", "ground_truth", "source_url",
         "version", "candidate_answer", "accuracy", "hallucination",
-        "latency_sec", "judge_reason"
+        "latency_sec", "judge_reason", "top_score", "llm_calls", "retries"
     ]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -271,9 +314,10 @@ def run_evaluation(
 
     # Build Markdown Summary
     md_lines = [
-        "# RAG Evaluation Benchmark Results",
+        f"# RAG Evaluation Benchmark Results{f' ({clean_tag.title()})' if clean_tag else ''}",
         "",
         f"**Date:** {time.strftime('%Y-%m-%d %H:%M:%S')}  ",
+        f"**Questions File:** `{Path(questions_file).name}`  ",
         f"**Sample Size:** {len(questions)} Questions across Admissions, Fees, Eligibility, Dates, Hostels, & Placements  ",
         "",
         "| Version | Strategy Description | Accuracy (%) | Hallucination Rate (%) | Avg Latency (s) |",
@@ -311,16 +355,128 @@ def run_evaluation(
         "3. **v3 Grounded RAG (Production):** Lowest hallucination rate. Strict negative constraint prompting ('answer ONLY from context, else say you do not know') ensures student inquiries receive certified college facts.",
         "4. **v4 Agentic RAG (LangGraph):** Employs multi-step control flow (query classification, semantic query reformulation, score-threshold grading, and conditional fallback) to maximize retrieval precision while retaining zero hallucination in pure plain text.",
         "",
-        f"Full detailed question-by-question metrics saved to [`evaluation/results.csv`](results.csv)."
+        f"Full detailed question-by-question metrics saved to [`evaluation/{csv_filename}`]({csv_filename})."
     ])
 
-    summary_md_path = ROOT_DIR / "evaluation" / "eval_summary.md"
     with open(summary_md_path, "w", encoding="utf-8") as f:
         f.write("\n".join(md_lines))
 
     print("="*70)
     print(f"Results saved to:\n  - CSV: {csv_path}\n  - Markdown: {summary_md_path}")
     print("="*70 + "\n")
+
+
+def cleanup_results_csv(
+    csv_path: Optional[Path] = None,
+    md_path: Optional[Path] = None,
+) -> int:
+    """
+    One-off cleanup helper:
+    Deduplicates (question_id, version) in results.csv keeping only the LAST occurrence,
+    and recomputes eval_summary.md from the deduplicated file.
+    """
+    csv_file = csv_path or (ROOT_DIR / "evaluation" / "results.csv")
+    md_file = md_path or (ROOT_DIR / "evaluation" / "eval_summary.md")
+
+    if not csv_file.exists():
+        print(f"[Cleanup] {csv_file} does not exist.")
+        return 0
+
+    rows_map = {}
+    ordered_keys = []
+    fieldnames = []
+
+    with open(csv_file, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or [
+            "question_id", "category", "question", "ground_truth", "source_url",
+            "version", "candidate_answer", "accuracy", "hallucination",
+            "latency_sec", "judge_reason", "top_score", "llm_calls", "retries"
+        ]
+        for r in reader:
+            for col in ["top_score", "llm_calls", "retries"]:
+                r.setdefault(col, "")
+            key = (str(r.get("question_id")), str(r.get("version")))
+            if key not in ordered_keys:
+                ordered_keys.append(key)
+            # Overwrite earlier row with the last occurrence
+            rows_map[key] = r
+
+    deduped_rows = [rows_map[k] for k in ordered_keys]
+
+    with open(csv_file, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(deduped_rows)
+
+    # Recompute summary statistics from deduplicated rows
+    all_present_versions = []
+    summary_stats = {}
+    for r in deduped_rows:
+        v = r["version"]
+        if v not in summary_stats:
+            summary_stats[v] = {"total": 0, "correct": 0, "hallucinated": 0, "total_latency": 0.0}
+            all_present_versions.append(v)
+        summary_stats[v]["total"] += 1
+        summary_stats[v]["correct"] += int(r.get("accuracy", 0))
+        summary_stats[v]["hallucinated"] += int(r.get("hallucination", 0))
+        summary_stats[v]["total_latency"] += float(r.get("latency_sec", 0.0))
+
+    all_present_versions.sort()
+
+    sample_size = len(deduped_rows) // max(len(all_present_versions), 1)
+
+    md_lines = [
+        "# RAG Evaluation Benchmark Results",
+        "",
+        f"**Date:** {time.strftime('%Y-%m-%d %H:%M:%S')}  ",
+        f"**Sample Size:** {sample_size} Questions across Admissions, Fees, Eligibility, Dates, Hostels, & Placements  ",
+        "",
+        "| Version | Strategy Description | Accuracy (%) | Hallucination Rate (%) | Avg Latency (s) |",
+        "|---|---|---|---|---|",
+    ]
+
+    names = {
+        "v1": "v1 Zero-Shot (No Context)",
+        "v2": "v2 Few-Shot RAG (Context + 3 Examples)",
+        "v3": "v3 Grounded RAG (Strict Guardrails)",
+        "v4": "v4 Agentic RAG (LangGraph)",
+    }
+
+    print("\n" + "="*70)
+    print("DEDUPLICATED BENCHMARK SUMMARY")
+    print("="*70)
+    print(f"{'Version':<10} | {'Accuracy':<10} | {'Hallucination':<15} | {'Avg Latency':<12}")
+    print("-" * 55)
+
+    for v in all_present_versions:
+        tot = max(summary_stats[v]["total"], 1)
+        acc_pct = round((summary_stats[v]["correct"] / tot) * 100, 1)
+        hal_pct = round((summary_stats[v]["hallucinated"] / tot) * 100, 1)
+        avg_lat = round(summary_stats[v]["total_latency"] / tot, 3)
+        desc = names.get(v, f"{v} Strategy")
+        print(f"{v:<10} | {str(acc_pct) + '%':<10} | {str(hal_pct) + '%':<15} | {str(avg_lat) + 's':<12}")
+        md_lines.append(f"| **{v}** | {desc} | **{acc_pct}%** | **{hal_pct}%** | **{avg_lat}s** |")
+
+    md_lines.extend([
+        "",
+        "### Key Findings for Viva Examination:",
+        "1. **v1 Zero-Shot (No Retrieval):** Suffers from high hallucination rates because the model lacks college-specific institutional data and guesses fee figures and deadlines.",
+        "2. **v2 Few-Shot RAG:** Significant accuracy improvement via ChromaDB vector retrieval and in-context learning examples, but occasionally extrapolates beyond retrieved chunks.",
+        "3. **v3 Grounded RAG (Production):** Lowest hallucination rate. Strict negative constraint prompting ('answer ONLY from context, else say you do not know') ensures student inquiries receive certified college facts.",
+        "4. **v4 Agentic RAG (LangGraph):** Employs multi-step control flow (query classification, semantic query reformulation, score-threshold grading, and conditional fallback) to maximize retrieval precision while retaining zero hallucination in pure plain text.",
+        "",
+        f"Full detailed question-by-question metrics saved to [`evaluation/{csv_file.name}`]({csv_file.name})."
+    ])
+
+    with open(md_file, "w", encoding="utf-8") as f:
+        f.write("\n".join(md_lines))
+
+    print("="*70)
+    print(f"Cleanup complete. Deduplicated {len(deduped_rows)} total rows.")
+    print(f"Results saved to:\n  - CSV: {csv_file}\n  - Markdown: {md_file}")
+    print("="*70 + "\n")
+    return len(deduped_rows)
 
 
 if __name__ == "__main__":
@@ -334,7 +490,35 @@ if __name__ == "__main__":
         default="v1,v2,v3,v4",
         help="Comma-separated versions to evaluate, e.g. 'v4' or 'v1,v2,v3,v4' (default: 'v1,v2,v3,v4')"
     )
+    parser.add_argument(
+        "--questions",
+        type=str,
+        default="evaluation/questions.json",
+        help="Path to questions JSON file (default: evaluation/questions.json)",
+    )
+    parser.add_argument(
+        "--tag",
+        type=str,
+        default=None,
+        help="Optional tag for output file names, e.g. --tag hinglish -> results_hinglish.csv, eval_summary_hinglish.md",
+    )
+    parser.add_argument(
+        "--cleanup",
+        action="store_true",
+        help="Perform one-off cleanup of results.csv to remove duplicate (question_id, version) rows keeping only the LAST occurrence, and recompute eval_summary.md",
+    )
     args = parser.parse_args()
 
+    if args.cleanup:
+        cleanup_results_csv()
+        sys.exit(0)
+
     selected_versions = [v.strip().lower() for v in args.versions.split(",") if v.strip()]
-    run_evaluation(limit=args.limit, provider=args.provider, delay=args.delay, versions=selected_versions)
+    run_evaluation(
+        limit=args.limit,
+        provider=args.provider,
+        delay=args.delay,
+        versions=selected_versions,
+        questions_file=args.questions,
+        tag=args.tag,
+    )

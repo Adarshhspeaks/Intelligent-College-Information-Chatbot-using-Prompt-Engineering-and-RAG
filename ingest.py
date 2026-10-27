@@ -33,19 +33,31 @@ def get_with_retry(url, timeout=30, max_retries=3):
     raise last_err
 
 
+PDF_CLEAN_TITLES = {
+    "fees-scholarship-2026.pdf": "Fees & Scholarship 2026",
+    "mandatory-disclosure.pdf": "Mandatory Disclosure",
+}
+
+
 def fetch_pdf(url):
     r = get_with_retry(url, timeout=45)
     reader = pypdf.PdfReader(io.BytesIO(r.content))
     
-    # Determine title
-    title = url.split("/")[-1].replace(".pdf", "").replace("-", " ").replace("_", " ").title()
-    try:
-        if reader.metadata and reader.metadata.title:
-            doc_title = str(reader.metadata.title).strip()
-            if len(doc_title) > 3:
-                title = doc_title
-    except Exception:
-        pass
+    # Determine clean title (map known PDFs or sanitize metadata)
+    filename = url.split("/")[-1].split("?")[0].strip().lower()
+    if filename in PDF_CLEAN_TITLES:
+        title = PDF_CLEAN_TITLES[filename]
+    else:
+        title = url.split("/")[-1].replace(".pdf", "").replace("-", " ").replace("_", " ").title()
+        try:
+            if reader.metadata and reader.metadata.title:
+                doc_title = str(reader.metadata.title).strip()
+                # Exclude printer / layout metadata like "SI (A4)" or generic "untitled"
+                ignored_metadata = ["si (a4)", "untitled", "microsoft word", "scan", "document"]
+                if len(doc_title) > 3 and not any(bad in doc_title.lower() for bad in ignored_metadata):
+                    title = doc_title
+        except Exception:
+            pass
 
     pages_text = []
     for page_idx, page in enumerate(reader.pages):
@@ -134,7 +146,7 @@ def main():
             metadatas=[{"source": url, "title": title, "chunk": i} for i in range(len(chunks))],
         )
         total += len(chunks)
-        print(f"[ok] {url} -> {len(chunks)} chunks")
+        print(f"[ok] {url} -> {len(chunks)} chunks (title: \"{title}\")")
     print(f"\nDone. {total} chunks stored in '{DB_PATH}'.")
 
 

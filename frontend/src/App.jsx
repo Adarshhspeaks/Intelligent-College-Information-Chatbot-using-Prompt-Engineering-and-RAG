@@ -79,6 +79,61 @@ function TextRoll({ text, className }) {
   );
 }
 
+// Strip trailing line starting with "Source:" (and URL on the next line) from displayed answer
+function cleanDisplayAnswer(text) {
+  if (!text) return '';
+
+  let cleaned = text
+    .replace(/(?:\r?\n|\s)+Sources?:\s*(?:https?:\/\/[^\s]+|www\.[^\s]+|[^\n\r]+)?(?:\r?\n\s*(?:https?:\/\/[^\s]+|www\.[^\s]+))*$/i, '')
+    .trim();
+
+  const lines = cleaned.split(/\r?\n/);
+  let cutoff = lines.length;
+
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) {
+      continue;
+    }
+    if (/^sources?:/i.test(trimmed)) {
+      cutoff = i;
+    } else if (cutoff < lines.length) {
+      if (/^sources?:/i.test(trimmed)) {
+        cutoff = i;
+      } else {
+        break;
+      }
+    } else if (
+      /^https?:\/\//i.test(trimmed) ||
+      /^www\./i.test(trimmed) ||
+      /^\d+\.\s*https?:\/\//i.test(trimmed) ||
+      /^[•\-*]\s*https?:\/\//i.test(trimmed)
+    ) {
+      let foundSourceAbove = false;
+      for (let j = i - 1; j >= 0; j--) {
+        const prevTrim = lines[j].trim();
+        if (!prevTrim) continue;
+        if (/^sources?:/i.test(prevTrim)) {
+          foundSourceAbove = true;
+          cutoff = j;
+          i = j;
+        }
+        break;
+      }
+      if (!foundSourceAbove) {
+        break;
+      }
+    } else {
+      break;
+    }
+  }
+
+  if (cutoff < lines.length) {
+    cleaned = lines.slice(0, cutoff).join('\n').trim();
+  }
+  return cleaned;
+}
+
 // Bot editorial answer with word-by-word reveal (<= 80 words) or fade-in whole (> 80 words)
 function BotAnswer({ text, shouldReduceMotion }) {
   const words = text.trim().split(/\s+/).filter(Boolean);
@@ -91,9 +146,10 @@ function BotAnswer({ text, shouldReduceMotion }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        style={{ whiteSpace: 'pre-wrap' }}
       >
         {text.split('\n\n').map((paragraph, pIdx) => (
-          <p key={pIdx} className="editorial-paragraph">
+          <p key={pIdx} className="editorial-paragraph" style={{ whiteSpace: 'pre-wrap' }}>
             {paragraph.split('\n').map((line, lIdx) => (
               <React.Fragment key={lIdx}>
                 {line}
@@ -114,6 +170,7 @@ function BotAnswer({ text, shouldReduceMotion }) {
       className="editorial-body"
       initial="hidden"
       animate="show"
+      style={{ whiteSpace: 'pre-wrap' }}
       variants={{
         hidden: { opacity: 0 },
         show: {
@@ -127,7 +184,7 @@ function BotAnswer({ text, shouldReduceMotion }) {
       {paragraphs.map((paragraph, pIdx) => {
         const lines = paragraph.split('\n');
         return (
-          <p key={pIdx} className="editorial-paragraph">
+          <p key={pIdx} className="editorial-paragraph" style={{ whiteSpace: 'pre-wrap' }}>
             {lines.map((line, lIdx) => {
               const lineWords = line.split(' ').filter(Boolean);
               return (
@@ -135,28 +192,30 @@ function BotAnswer({ text, shouldReduceMotion }) {
                   {lineWords.map((word) => {
                     const currentIdx = wordCounter++;
                     return (
-                      <motion.span
-                        key={currentIdx}
-                        className="reveal-word"
-                        variants={{
-                          hidden: {
-                            opacity: 0,
-                            y: 6,
-                            filter: 'blur(4px)',
-                          },
-                          show: {
-                            opacity: 1,
-                            y: 0,
-                            filter: 'blur(0px)',
-                            transition: {
-                              duration: 0.28,
-                              ease: [0.16, 1, 0.3, 1],
+                      <React.Fragment key={currentIdx}>
+                        <motion.span
+                          className="reveal-word"
+                          variants={{
+                            hidden: {
+                              opacity: 0,
+                              y: 6,
+                              filter: 'blur(4px)',
                             },
-                          },
-                        }}
-                      >
-                        {word}{' '}
-                      </motion.span>
+                            show: {
+                              opacity: 1,
+                              y: 0,
+                              filter: 'blur(0px)',
+                              transition: {
+                                duration: 0.28,
+                                ease: [0.16, 1, 0.3, 1],
+                              },
+                            },
+                          }}
+                        >
+                          {word}
+                        </motion.span>
+                        {" "}
+                      </React.Fragment>
                     );
                   })}
                   {lIdx < lines.length - 1 && <br />}
@@ -689,7 +748,7 @@ export default function App() {
                       <div className="editorial-entry">
                         {/* Bot Editorial Answer with Word-by-Word Reveal */}
                         <BotAnswer
-                          text={msg.text}
+                          text={cleanDisplayAnswer(msg.text)}
                           shouldReduceMotion={shouldReduceMotion}
                         />
 
@@ -759,7 +818,7 @@ export default function App() {
                           <button
                             type="button"
                             className="copy-action-btn"
-                            onClick={() => copyToClipboard(msg.text, msg.id)}
+                            onClick={() => copyToClipboard(cleanDisplayAnswer(msg.text), msg.id)}
                             title="Copy response to clipboard"
                             aria-label="Copy response"
                           >
@@ -847,6 +906,7 @@ export default function App() {
               ref={textareaRef}
               rows={1}
               className="chat-textarea"
+              style={{ outline: 'none', boxShadow: 'none' }}
               placeholder="Ask about admissions, fees, cutoffs, hostels, scholarships..."
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}

@@ -6,17 +6,21 @@ Implements an agentic StateGraph workflow for GIFT Autonomous College inquiries:
 Workflow Nodes:
 1. classify: Combines intent classification (greeting | off_topic | college)
    and query reformulation (Hinglish/vague -> clean English query) in ONE LLM call returning JSON.
-2. retrieve: Queries ChromaDB vector store using the reformulated query.
-3. grade: Checks top retrieval similarity score first. If score >= HIGH_CONFIDENCE_THRESHOLD (0.45),
-   approves without an LLM call. If borderline (0.20 <= score < 0.45), queries the LLM to grade relevance.
-4. rewrite: Reformulates the query if grading failed and retries < 1.
+2. retrieve: Queries ChromaDB vector store with BOTH original question and rewritten query,
+   merging and deduplicating chunks to keep top 4 by score.
+3. grade: Checks top retrieval similarity score.
+   - First attempt: If score >= HIGH_CONFIDENCE_THRESHOLD (0.55), fast-path approves without LLM call.
+     Borderline (0.25 <= score < 0.55) runs LLM grader (answer yes if chunks contain ANY requested facts, even partially).
+     Score < 0.25 triggers rewrite. LLM grader only triggers rewrite, never final fallback.
+   - Post-retry: Fallback only if best score < 0.35. If best score >= 0.35, always proceed to generate.
+4. rewrite: Reformulates the query preserving user key terms exactly if grading failed and retries < 1.
 5. generate: Synthesizes a grounded plain-text response reusing the v3 grounded prompt.
 6. fallback: Returns standardized college office contact details when context is ungrounded.
 
 Conditional Edges:
 - greeting / off_topic -> Direct brief reply with no sources (no retrieval needed).
 - grade=no and retries < 1 -> rewrite -> retrieve again.
-- grade=no and retries >= 1 -> fallback.
+- Post-retry (retries >= 1): score >= 0.35 -> generate; score < 0.35 -> fallback.
 
 Viva / Architecture Note:
 - Uses StateGraph without heavy LangChain abstractions.
@@ -43,11 +47,15 @@ from backend.prompts import build_prompt
 # Tunable Constants
 # ==============================================================================
 # Retrieval score threshold above which documents are considered relevant
-# without an expensive LLM grading call.
-HIGH_CONFIDENCE_THRESHOLD: float = 0.45
+# without an expensive LLM grading call (first attempt fast-path).
+HIGH_CONFIDENCE_THRESHOLD: float = 0.55
 
-# Retrieval score threshold below which documents are rejected outright.
-LOW_CONFIDENCE_THRESHOLD: float = 0.20
+# Retrieval score threshold below which documents trigger rewrite on first attempt.
+LOW_CONFIDENCE_THRESHOLD: float = 0.25
+
+# Retrieval score threshold after retry below which the pipeline falls back.
+# If best score >= 0.35 after retry, always proceed to generate.
+POST_RETRY_FALLBACK_THRESHOLD: float = 0.35
 
 # Standardized fallback message when ungrounded / retries exhausted
 FALLBACK_ANSWER: str = "I do not know, contact the college office at info@gift.edu.in or +917873008163."
@@ -67,6 +75,7 @@ class GraphState(TypedDict, total=False):
     answer: str
     sources: List[Dict[str, Any]]
     llm_calls: int
+    top_score: float
 
 
 # ==============================================================================
@@ -93,6 +102,84 @@ def clean_plain_text(text: str) -> str:
     # Convert markdown links [Text](URL) -> Text (URL)
     text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", text)
     return text.strip()
+
+
+# ==============================================================================
+# Refusal & Source Sanitizers
+# ==============================================================================
+def is_refusal_or_fallback(text: str) -> bool:
+    """
+    Detects whether the generated text represents a fallback message
+    or an LLM refusal acknowledging lack of information.
+    """
+    if not text:
+        return True
+
+    t_lower = text.strip().lower()
+
+    if FALLBACK_ANSWER.lower() in t_lower:
+        return True
+
+    refusal_patterns = [
+        r"\bi\s*(?:do\s*not|don'?t)\s*know\b",
+        r"\bwe\s*(?:do\s*not|don'?t)\s*know\b",
+        r"\bnot\s+(?:found|available|mentioned|provided|specified)\s+in\s+the\s+(?:provided\s+)?context\b",
+        r"\bcontext\s+does\s+not\s+(?:contain|mention|provide|have|state)\b",
+        r"\bno\s+information\s+(?:is\s+)?(?:available|provided|found|given)\b",
+        r"\bcannot\s+(?:find|answer|determine|verify)\b.*?\b(?:context|records|documents)\b",
+        r"\bunable\s+to\s+(?:find|answer|locate|determine)\b",
+        r"\bdo\s*not\s*have\s+(?:the\s+)?information\b",
+        r"\bnot\s+stated\s+in\s+the\s+(?:provided\s+)?context\b",
+    ]
+    for pattern in refusal_patterns:
+        if re.search(pattern, t_lower):
+            return True
+
+    # Detect redirection to college contact due to missing information
+    if ("info@gift.edu.in" in t_lower or "7873008163" in t_lower):
+        negative_words = ["not", "no", "unable", "cannot", "lack", "missing", "unspecified", "unavailable"]
+        if any(w in t_lower for w in negative_words):
+            return True
+
+    return False
+
+
+def strip_source_lines(text: str) -> str:
+    """
+    Drops any 'Source:' or 'Sources:' line (including markdown bold like **Source:**)
+    and any attached URL lines from the answer text.
+    """
+    if not text:
+        return ""
+
+    lines = text.splitlines()
+    cleaned_lines = []
+    skip_next_url = False
+
+    for line in lines:
+        stripped = line.strip()
+        # Case 1: Line begins with Source: or Sources: (with optional markdown bold)
+        if re.match(r"^(?:\*\*)?sources?\s*:\s*(?:\*\*)?", stripped, re.IGNORECASE):
+            skip_next_url = True
+            continue
+
+        # Case 2: If previous line was Source: and this line is just a URL or bracket citation
+        if skip_next_url:
+            if re.match(r"^https?://\S+", stripped) or re.match(r"^\[.*?\]", stripped) or not stripped:
+                continue
+            skip_next_url = False
+
+        # Case 3: Inline 'Source: ...' at the end of a line
+        inline_stripped = re.sub(
+            r"\s*(?:\*\*)?sources?\s*:\s*(?:\*\*)?\s*(?:https?://\S+|\[.*?\]|\S+.*)?$",
+            "",
+            line,
+            flags=re.IGNORECASE,
+        ).rstrip()
+        if inline_stripped:
+            cleaned_lines.append(inline_stripped)
+
+    return "\n".join(cleaned_lines).strip()
 
 
 # ==============================================================================
@@ -125,10 +212,12 @@ Analyze the student query (which may be in English, casual slang, or Hinglish) a
 
 2. REWRITE / FORMULATE:
    - For "college": Translate any Hinglish or casual phrasing into a clear, concise, standalone English search query optimized for vector database retrieval.
+     CRITICAL REQUIREMENT: The rewritten query MUST preserve the user's key terms exactly (course names, "credit card", "non-credit card", amounts, names) and must not add assumptions or new topics.
      Examples:
        * "btech cse ki fees kitni hai" -> "What is the annual tuition fee for B.Tech Computer Science and Engineering at GIFT Autonomous?"
        * "mess food review" -> "What are the hostel and mess food facilities at GIFT Autonomous?"
        * "placement kaisa hai" -> "What are the campus placement statistics and salary packages at GIFT Autonomous?"
+       * "What is the fee for MCA at GIFT for non-credit card versus credit card students?" -> "What is the fee for MCA at GIFT for non-credit card versus credit card students?"
    - For "greeting": Provide a short, polite plain-text greeting introducing yourself as the GIFT Autonomous info assistant.
    - For "off_topic": Provide a short plain-text response stating you only answer GIFT Autonomous college queries and suggest contacting info@gift.edu.in.
 
@@ -193,17 +282,40 @@ def retrieve_node(state: GraphState) -> GraphState:
     t0 = time.perf_counter()
     from backend.rag import get_retrieved_chunks
 
-    query = state.get("rewritten_query") or state.get("question") or ""
-    chunks = get_retrieved_chunks(query, k=4)
+    orig_q = (state.get("question") or "").strip()
+    rewritten_q = (state.get("rewritten_query") or "").strip()
+
+    # Search with BOTH the original question and the rewritten query
+    chunks_orig = get_retrieved_chunks(orig_q, k=4) if orig_q else []
+
+    if rewritten_q and rewritten_q.lower() != orig_q.lower():
+        chunks_rewritten = get_retrieved_chunks(rewritten_q, k=4)
+    else:
+        chunks_rewritten = []
+
+    # Merge the chunks, deduplicate, and keep the top 4 by score
+    merged: Dict[str, Dict[str, Any]] = {}
+    for c in chunks_orig + chunks_rewritten:
+        key = c.get("text", "").strip()
+        if not key:
+            continue
+        # Keep chunk entry with higher similarity score if duplicate
+        if key not in merged or c.get("score", 0.0) > merged[key].get("score", 0.0):
+            merged[key] = c
+
+    # Sort descending by score and keep top 4
+    chunks = sorted(merged.values(), key=lambda x: x.get("score", 0.0), reverse=True)[:4]
     t_elapsed = time.perf_counter() - t0
 
     best_score = max([d.get("score", 0.0) for d in chunks], default=0.0)
     print(
         f"[LangGraph Node: retrieve] Time: {t_elapsed:.3f}s | LLM Calls: 0 | "
-        f"Retrieved: {len(chunks)} chunks | Top Similarity Score: {best_score:.3f}"
+        f"Retrieved: {len(chunks)} chunks (from {len(chunks_orig)} orig + {len(chunks_rewritten)} rewritten) | "
+        f"Top Similarity Score: {best_score:.3f}"
     )
 
     state["documents"] = chunks
+    state["top_score"] = best_score
     return state
 
 
@@ -211,8 +323,7 @@ def retrieve_node(state: GraphState) -> GraphState:
 # Node 3: Grade Document Relevance
 # ==============================================================================
 GRADE_SYSTEM = """You are an academic grader evaluating whether retrieved college documents are relevant to a student's query.
-If the documents contain factual information or keywords directly relevant to answering the query, reply with 'yes'.
-Otherwise, reply with 'no'.
+Answer yes if the chunks contain ANY of the requested facts, even partially; answer no only if they are clearly about a different topic.
 Respond ONLY with 'yes' or 'no'."""
 
 
@@ -221,34 +332,63 @@ def grade_node(state: GraphState, llm: BaseLLM) -> GraphState:
     docs = state.get("documents", [])
     best_score = max([d.get("score", 0.0) for d in docs], default=0.0)
     llm_calls = state.get("llm_calls", 0)
+    retries = state.get("retry_count", 0)
 
-    # 1. High Confidence Fast-Path (No LLM Call)
+    # 1. Post-retry evaluation (retries >= 1):
+    # Fallback ONLY if the best score after the retry is below 0.35.
+    # If the best score is >= 0.35 after the retry, ALWAYS proceed to generate
+    # with the grounded v3 prompt. The LLM grader may only trigger a rewrite,
+    # never a final fallback on its own.
+    if retries >= 1:
+        if best_score >= POST_RETRY_FALLBACK_THRESHOLD:
+            grade = "yes"
+            reason = f"Post-retry score {best_score:.3f} >= threshold {POST_RETRY_FALLBACK_THRESHOLD} -> ALWAYS proceed to generate"
+        else:
+            grade = "no"
+            reason = f"Post-retry score {best_score:.3f} < threshold {POST_RETRY_FALLBACK_THRESHOLD} -> fallback"
+
+        t_elapsed = time.perf_counter() - t0
+        print(
+            f"[LangGraph Node: grade] Time: {t_elapsed:.3f}s | LLM Calls: 0 | "
+            f"Result: '{grade}' ({reason})"
+        )
+        state["grade"] = grade
+        return state
+
+    # 2. First attempt (retries == 0):
+    # Fast-Path at score >= HIGH_CONFIDENCE_THRESHOLD (0.55) without LLM call
     if best_score >= HIGH_CONFIDENCE_THRESHOLD:
         grade = "yes"
         t_elapsed = time.perf_counter() - t0
         print(
             f"[LangGraph Node: grade] Time: {t_elapsed:.3f}s | LLM Calls: 0 | "
-            f"Result: 'yes' (Fast-path: score {best_score:.3f} >= threshold {HIGH_CONFIDENCE_THRESHOLD})"
+            f"Result: 'yes' (Fast-path attempt 1: score {best_score:.3f} >= threshold {HIGH_CONFIDENCE_THRESHOLD})"
         )
         state["grade"] = grade
         return state
 
-    # 2. Score below minimal threshold (Reject outright without LLM call)
-    if best_score < LOW_CONFIDENCE_THRESHOLD or not docs:
+    # 3. If no documents or score below low confidence threshold (< 0.25), trigger rewrite directly
+    if not docs or best_score < LOW_CONFIDENCE_THRESHOLD:
         grade = "no"
         t_elapsed = time.perf_counter() - t0
         print(
             f"[LangGraph Node: grade] Time: {t_elapsed:.3f}s | LLM Calls: 0 | "
-            f"Result: 'no' (Low score {best_score:.3f} < threshold {LOW_CONFIDENCE_THRESHOLD})"
+            f"Result: 'no' (Low score {best_score:.3f} < threshold {LOW_CONFIDENCE_THRESHOLD} -> trigger rewrite)"
         )
         state["grade"] = grade
         return state
 
-    # 3. Borderline Case (Call LLM to grade relevance)
+    # 4. LLM Grader (borderline scores 0.25 <= score < 0.55 on first attempt):
+    # The LLM grader may only trigger a rewrite, never a final fallback on its own.
     llm_calls += 1
-    query = state.get("rewritten_query") or state.get("question") or ""
-    context_snippets = "\n---\n".join([d.get("text", "")[:300] for d in docs[:2]])
-    prompt = f"User Query: {query}\n\nRetrieved Context:\n{context_snippets}\n\nIs this context relevant? (yes/no):"
+    query = state.get("question") or state.get("rewritten_query") or ""
+    context_snippets = "\n---\n".join([f"[{i+1}] {d.get('text', '')[:600]}" for i, d in enumerate(docs[:4])])
+    prompt = (
+        f"User Query: {query}\n\n"
+        f"Retrieved Context:\n{context_snippets}\n\n"
+        f"Answer yes if the chunks contain ANY of the requested facts, even partially; "
+        f"answer no only if they are clearly about a different topic. (yes/no):"
+    )
 
     grade_resp = _call_llm(llm, prompt=prompt, system_instruction=GRADE_SYSTEM, temperature=0.0)
     grade = "yes" if "yes" in grade_resp.lower() else "no"
@@ -256,7 +396,7 @@ def grade_node(state: GraphState, llm: BaseLLM) -> GraphState:
     t_elapsed = time.perf_counter() - t0
     print(
         f"[LangGraph Node: grade] Time: {t_elapsed:.3f}s | LLM Calls: 1 | "
-        f"Result: '{grade}' (Borderline score {best_score:.3f} graded by LLM)"
+        f"Result: '{grade}' (First attempt score {best_score:.3f} evaluated by LLM grader -> {'generate' if grade == 'yes' else 'rewrite'})"
     )
 
     state["grade"] = grade
@@ -270,15 +410,22 @@ def grade_node(state: GraphState, llm: BaseLLM) -> GraphState:
 REWRITE_SYSTEM = """You are a query reformulation assistant for GIFT Autonomous college vector retrieval.
 The previous search query did not return sufficiently relevant documents from the college database.
 Reformulate the student query into an alternative, specific English search query using official college keywords, departmental names, or related academic terminology.
+CRITICAL: The rewritten query MUST preserve the user's key terms exactly (course names, "credit card", "non-credit card", amounts, names) and must not add assumptions or new topics.
 Output ONLY the rewritten search query with NO quotes, markdown, or explanations."""
 
 
 def rewrite_node(state: GraphState, llm: BaseLLM) -> GraphState:
     t0 = time.perf_counter()
-    current_query = state.get("rewritten_query") or state.get("question") or ""
-    prompt = f"Original Query: {current_query}\n\nProvide alternative search query:"
+    orig_q = state.get("question") or ""
+    current_query = state.get("rewritten_query") or orig_q
+    prompt = (
+        f"Original User Question: {orig_q}\n"
+        f"Previous Search Query: {current_query}\n\n"
+        f"Provide an alternative search query. The rewritten query MUST preserve the user's key terms exactly "
+        f"(course names, 'credit card', 'non-credit card', amounts, names) and must not add assumptions or new topics:"
+    )
 
-    new_query = _call_llm(llm, prompt=prompt, system_instruction=REWRITE_SYSTEM, temperature=0.3)
+    new_query = _call_llm(llm, prompt=prompt, system_instruction=REWRITE_SYSTEM, temperature=0.2)
     new_query = clean_plain_text(new_query)
     llm_calls = state.get("llm_calls", 0) + 1
 
@@ -326,6 +473,18 @@ def generate_node(state: GraphState, llm: BaseLLM) -> GraphState:
                 "score": d.get("score", 0.0),
             })
 
+    # Requirement 2: in v3 and v4, remove any "Source:" line the LLM writes,
+    # then append "Source: <url>" built from the retrieved chunk metadata (top 1-2 unique URLs),
+    # only when the answer is not a refusal. Never show a URL the retriever did not return.
+    clean_ans = strip_source_lines(clean_ans)
+
+    if is_refusal_or_fallback(clean_ans):
+        sources = []
+    else:
+        unique_urls = [s["source"] for s in sources if s.get("source")][:2]
+        if unique_urls:
+            clean_ans = f"{clean_ans}\n\nSource: {', '.join(unique_urls)}"
+
     t_elapsed = time.perf_counter() - t0
     print(
         f"[LangGraph Node: generate] Time: {t_elapsed:.3f}s | LLM Calls: 1 | "
@@ -343,13 +502,14 @@ def generate_node(state: GraphState, llm: BaseLLM) -> GraphState:
 # ==============================================================================
 def fallback_node(state: GraphState) -> GraphState:
     t0 = time.perf_counter()
+    ans = strip_source_lines(FALLBACK_ANSWER)
     t_elapsed = time.perf_counter() - t0
     print(
         f"[LangGraph Node: fallback] Time: {t_elapsed:.3f}s | LLM Calls: 0 | "
-        f"Answer: '{FALLBACK_ANSWER}'"
+        f"Answer: '{ans}'"
     )
 
-    state["answer"] = FALLBACK_ANSWER
+    state["answer"] = ans
     state["sources"] = []
     return state
 
@@ -365,15 +525,24 @@ def route_classify(state: GraphState) -> str:
 
 
 def route_grade(state: GraphState) -> str:
+    retries = state.get("retry_count", 0)
+    docs = state.get("documents", [])
+    best_score = max([d.get("score", 0.0) for d in docs], default=0.0)
+
+    # After retry (retries >= 1):
+    # Fallback ONLY if the best score after retry is below 0.35.
+    # If best score >= 0.35 after retry, ALWAYS proceed to generate.
+    if retries >= 1:
+        if best_score >= POST_RETRY_FALLBACK_THRESHOLD:
+            return "generate"
+        return "fallback"
+
+    # First attempt (retries == 0):
+    # The LLM grader may only trigger a rewrite, never a final fallback on its own.
     grade = state.get("grade", "no").lower()
     if grade == "yes":
         return "generate"
-
-    # grade == "no"
-    retries = state.get("retry_count", 0)
-    if retries < 1:
-        return "rewrite"
-    return "fallback"
+    return "rewrite"
 
 
 # ==============================================================================
@@ -515,10 +684,19 @@ def run_graph(
     ans = clean_plain_text(final_state.get("answer") or FALLBACK_ANSWER)
     sources = final_state.get("sources", [])
     llm_calls = final_state.get("llm_calls", 0)
+    retries = final_state.get("retry_count", 0)
+    docs = final_state.get("documents", [])
+    top_score = round(final_state.get("top_score", max([d.get("score", 0.0) for d in docs], default=0.0)), 4)
+
+    # Requirement 2: If the final answer is the fallback or refusal,
+    # return sources: [] and drop any "Source:" line from the answer text.
+    if is_refusal_or_fallback(ans):
+        ans = strip_source_lines(ans)
+        sources = []
 
     print(
         f"[LangGraph Latency Summary] Query: '{question[:45]}' (v4) -> "
-        f"Total: {total_latency:.3f}s | LLM Calls: {llm_calls} | "
+        f"Total: {total_latency:.3f}s | LLM Calls: {llm_calls} | Retries: {retries} | Top Score: {top_score} | "
         f"Classification: {final_state.get('classification')} | Grade: {final_state.get('grade')}"
     )
 
@@ -528,6 +706,9 @@ def run_graph(
         "latency": total_latency,
         "version": "v4",
         "question": question,
+        "llm_calls": llm_calls,
+        "retries": retries,
+        "top_score": top_score,
     }
 
 

@@ -1,0 +1,86 @@
+[
+  {
+    "id": 1,
+    "category": "Hinglish",
+    "question": "CSE ki fees kitni hai?",
+    "ground_truth": "The annual tuition fee for B.Tech CSE is Rs. 1,24,000 (both for non-credit card and credit card students).",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 2,
+    "category": "Hinglish",
+    "question": "AI wale CSE ka fee kya hai?",
+    "ground_truth": "The course fee for B.Tech CSE (AI / AIML) is Rs. 1,30,000.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 3,
+    "category": "Hinglish",
+    "question": "hostel ka ek semester ka kharcha kitna hai?",
+    "ground_truth": "The hostel fees are Rs. 37,500 per semester.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 4,
+    "category": "Hinglish",
+    "question": "bus ki fees kitni hai?",
+    "ground_truth": "The transportation fee is Rs. 8,500 per semester (Rs. 8,500 for B.Tech and MCA final year students).",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 5,
+    "category": "Hinglish",
+    "question": "MCA ki fees credit card walon ke liye kitni hai?",
+    "ground_truth": "The MCA fee is Rs. 1,10,000 for credit card students (and Rs. 90,000 for non-credit card students).",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 6,
+    "category": "Hinglish",
+    "question": "ladkiyon ko scholarship milti hai kya?",
+    "ground_truth": "Yes, a Ladies Scholarship of 25% of tuition fee is provided for all courses by the Balaram Panda Trust.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 7,
+    "category": "Hinglish",
+    "question": "EWS scholarship kitni milti hai?",
+    "ground_truth": "The EWS scholarship provided by Balaram Panda Trust is Rs. 15,000/- for all courses.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 8,
+    "category": "Hinglish",
+    "question": "2021-22 me placement kitne percent hua?",
+    "ground_truth": "In the 2021-22 academic session, GIFT achieved a placement percentage of 79%.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/placement/"
+  },
+  {
+    "id": 9,
+    "category": "Hinglish",
+    "question": "Federal Bank ne kitna package diya?",
+    "ground_truth": "Federal Bank offered a package of 4.16 LPA (4.16L / A) during its campus drive at GIFT on 15th January 2020.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/placement/"
+  },
+  {
+    "id": 10,
+    "category": "Hinglish",
+    "question": "GIFT ka NAAC grade kya hai?",
+    "ground_truth": "GIFT Autonomous is accredited with an 'A++' grade by the National Assessment and Accreditation Council (NAAC).",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  },
+  {
+    "id": 11,
+    "category": "Hinglish",
+    "question": "canteen me aaj kya milega?",
+    "ground_truth": "NOT_AVAILABLE",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  },
+  {
+    "id": 12,
+    "category": "Hinglish",
+    "question": "hostel me raat ko kitne baje tak wapas aana hai?",
+    "ground_truth": "NOT_AVAILABLE",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  }
+]

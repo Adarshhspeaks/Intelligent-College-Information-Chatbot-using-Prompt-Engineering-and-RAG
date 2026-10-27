@@ -16,6 +16,7 @@ For viva explanation:
 """
 
 import sys
+import re
 import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -226,6 +227,27 @@ def answer(
                 "title": chunk.get("title", "College Info"),
                 "score": chunk.get("score", 0.0),
             })
+
+    from backend.graph import is_refusal_or_fallback, strip_source_lines
+
+    # Requirement 4: v2 few-shot: make sure answers never start with "Assistant Answer:" (strip it in post-processing)
+    if v_norm == "v2" and raw_answer:
+        raw_answer = re.sub(r"^(?:\*\*)?Assistant\s+Answer:\s*(?:\*\*)?\s*", "", raw_answer.strip(), flags=re.IGNORECASE)
+
+    # Refusal check: if answer is a refusal/fallback, return empty sources and strip source lines
+    if is_refusal_or_fallback(raw_answer):
+        raw_answer = strip_source_lines(raw_answer)
+        sources = []
+    elif v_norm == "v3":
+        # Requirement 2: in v3 and v4, remove any "Source:" line the LLM writes,
+        # then append "Source: <url>" built from the retrieved chunk metadata (top 1-2 unique URLs),
+        # only when the answer is not a refusal. Never show a URL the retriever did not return.
+        clean_text = strip_source_lines(raw_answer)
+        unique_urls = [s["source"] for s in sources if s.get("source")][:2]
+        if unique_urls:
+            raw_answer = f"{clean_text}\n\nSource: {', '.join(unique_urls)}"
+        else:
+            raw_answer = clean_text
 
     return {
         "answer": raw_answer,
