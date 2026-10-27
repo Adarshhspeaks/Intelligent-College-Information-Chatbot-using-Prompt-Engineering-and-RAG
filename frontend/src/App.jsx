@@ -61,13 +61,114 @@ const getInitialTheme = () => {
     const saved = localStorage.getItem('gift-rag-theme');
     if (saved === 'dark' || saved === 'light') return saved;
   } catch {
-    // Fallback if localStorage is inaccessible
+    // Inaccessible storage fallback
   }
   if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
     return 'dark';
   }
   return 'light';
 };
+
+// Reusable text-roll hover animation component
+function TextRoll({ text, className }) {
+  return (
+    <span className={`text-roll ${className || ''}`}>
+      <span className="text-roll-primary">{text}</span>
+      <span className="text-roll-secondary" aria-hidden="true">{text}</span>
+    </span>
+  );
+}
+
+// Bot editorial answer with word-by-word reveal (<= 80 words) or fade-in whole (> 80 words)
+function BotAnswer({ text, shouldReduceMotion }) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const isLong = words.length > 80;
+
+  if (isLong || shouldReduceMotion) {
+    return (
+      <motion.div
+        className="editorial-body"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+      >
+        {text.split('\n\n').map((paragraph, pIdx) => (
+          <p key={pIdx} className="editorial-paragraph">
+            {paragraph.split('\n').map((line, lIdx) => (
+              <React.Fragment key={lIdx}>
+                {line}
+                {lIdx < paragraph.split('\n').length - 1 && <br />}
+              </React.Fragment>
+            ))}
+          </p>
+        ))}
+      </motion.div>
+    );
+  }
+
+  const paragraphs = text.split('\n\n');
+  let wordCounter = 0;
+
+  return (
+    <motion.div
+      className="editorial-body"
+      initial="hidden"
+      animate="show"
+      variants={{
+        hidden: { opacity: 0 },
+        show: {
+          opacity: 1,
+          transition: {
+            staggerChildren: 0.02,
+          },
+        },
+      }}
+    >
+      {paragraphs.map((paragraph, pIdx) => {
+        const lines = paragraph.split('\n');
+        return (
+          <p key={pIdx} className="editorial-paragraph">
+            {lines.map((line, lIdx) => {
+              const lineWords = line.split(' ').filter(Boolean);
+              return (
+                <React.Fragment key={lIdx}>
+                  {lineWords.map((word) => {
+                    const currentIdx = wordCounter++;
+                    return (
+                      <motion.span
+                        key={currentIdx}
+                        className="reveal-word"
+                        variants={{
+                          hidden: {
+                            opacity: 0,
+                            y: 6,
+                            filter: 'blur(4px)',
+                          },
+                          show: {
+                            opacity: 1,
+                            y: 0,
+                            filter: 'blur(0px)',
+                            transition: {
+                              duration: 0.28,
+                              ease: [0.16, 1, 0.3, 1],
+                            },
+                          },
+                        }}
+                      >
+                        {word}{' '}
+                      </motion.span>
+                    );
+                  })}
+                  {lIdx < lines.length - 1 && <br />}
+                </React.Fragment>
+              );
+            })}
+          </p>
+        );
+      })}
+    </motion.div>
+  );
+}
 
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme);
@@ -87,7 +188,7 @@ export default function App() {
   const slowTimerRef = useRef(null);
   const versionSelectorRef = useRef(null);
 
-  // Synchronize theme changes to document and localStorage
+  // Sync theme to root element and localStorage
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
@@ -101,7 +202,7 @@ export default function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // Close version menu on outside click or escape key
+  // Close version selector on click outside or Escape key
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (versionSelectorRef.current && !versionSelectorRef.current.contains(e.target)) {
@@ -120,7 +221,7 @@ export default function App() {
     };
   }, []);
 
-  // Backend readiness health check
+  // Backend readiness poll
   useEffect(() => {
     const checkHealth = async () => {
       try {
@@ -135,12 +236,12 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // Auto-scroll on new messages or loading transitions
+  // Auto-scroll on messages or loading
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' });
   }, [messages, isLoading, isSlowLoading, shouldReduceMotion]);
 
-  // Dynamic textarea auto-height
+  // Adjust textarea height dynamically
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
@@ -169,7 +270,7 @@ export default function App() {
     setIsLoading(true);
     setIsSlowLoading(false);
 
-    // Rate-limit fallback message timer (if request exceeds 8 seconds)
+    // Rate-limit alert timer (8 seconds)
     slowTimerRef.current = setTimeout(() => {
       setIsSlowLoading(true);
     }, 8000);
@@ -248,25 +349,30 @@ export default function App() {
 
   return (
     <div className="editorial-app">
-      {/* Top Masthead Header */}
+      {/* Masthead Header */}
       <header className="masthead">
         <div className="masthead-inner">
           <div className="brand-group">
-            <span className="brand-eyebrow">Institutional Intelligence</span>
+            <span className="brand-eyebrow">[ Institutional Intelligence ]</span>
             <div className="brand-row">
-              <h1 className="brand-title">GIFT Autonomous</h1>
+              {/* Wordmark: "GIFT®" (small superscript nowhere else) */}
+              <h1 className="brand-title">
+                GIFT<span className="brand-mark">®</span>
+              </h1>
               <span
                 className={`status-pill ${backendOnline ? 'online' : 'offline'}`}
                 aria-label={backendOnline ? "Backend Connected" : "Backend Disconnected"}
               >
                 <span className="status-indicator" />
-                <span className="status-label">{backendOnline ? "Online" : "Offline"}</span>
+                <span className="status-label">
+                  [ {backendOnline ? "Online" : "Offline"} ]
+                </span>
               </span>
             </div>
           </div>
 
           <div className="controls-group">
-            {/* Custom Animated Version Dropdown */}
+            {/* Custom Version Dropdown with Text-Roll and Bracket Label */}
             <div className="version-selector-wrapper" ref={versionSelectorRef}>
               <button
                 type="button"
@@ -276,10 +382,9 @@ export default function App() {
                 aria-haspopup="listbox"
                 aria-label={`Current strategy: ${activeVersion.name}. Click to change strategy.`}
               >
-                <span className="version-trigger-code">{activeVersion.code}</span>
-                <span className="version-trigger-label">{activeVersion.name}</span>
+                <TextRoll text={`[ ${activeVersion.code.toUpperCase()} ]`} />
                 <ChevronDown
-                  size={14}
+                  size={13}
                   className={`version-chevron ${isVersionMenuOpen ? 'open' : ''}`}
                 />
               </button>
@@ -293,13 +398,13 @@ export default function App() {
                     initial={{
                       opacity: 0,
                       y: shouldReduceMotion ? 0 : -8,
-                      scale: shouldReduceMotion ? 1 : 0.96
+                      scale: shouldReduceMotion ? 1 : 0.96,
                     }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{
                       opacity: 0,
                       y: shouldReduceMotion ? 0 : -8,
-                      scale: shouldReduceMotion ? 1 : 0.96
+                      scale: shouldReduceMotion ? 1 : 0.96,
                     }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                   >
@@ -326,7 +431,7 @@ export default function App() {
                           )}
                           <div className="version-option-header">
                             <span className="version-option-title">
-                              <span className="version-option-code">{ver.code}</span>
+                              <span className="version-option-code">[ {ver.code.toUpperCase()} ]</span>
                               <span>{ver.name}</span>
                             </span>
                             {isSelected && <Check size={13} color="var(--accent)" />}
@@ -340,67 +445,76 @@ export default function App() {
               </AnimatePresence>
             </div>
 
-            {/* Clear Chat Button */}
+            {/* Clear Chat Button with Text-Roll */}
             {messages.length > 0 && (
               <button
                 type="button"
                 className="clear-button"
-                onClick={clearChat}
+                onClick={(e) => {
+                  clearChat();
+                  e.currentTarget.blur();
+                }}
                 title="Reset conversation"
                 aria-label="Reset conversation"
               >
-                <RotateCcw size={13} />
-                <span>Reset</span>
+                <RotateCcw size={12} />
+                <TextRoll text="[ Reset ]" />
               </button>
             )}
 
-            {/* Theme Toggle (Sun/Moon with Animated Swap) */}
+            {/* Theme Toggle Button with Text-Roll and Sun/Moon Icon */}
             <button
               type="button"
               className="theme-toggle-btn"
-              onClick={toggleTheme}
+              onClick={(e) => {
+                toggleTheme();
+                e.currentTarget.blur();
+              }}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
             >
-              <AnimatePresence mode="wait" initial={false}>
-                {theme === 'dark' ? (
-                  <motion.div
-                    key="sun"
-                    initial={{
-                      opacity: 0,
-                      rotate: shouldReduceMotion ? 0 : -90,
-                      scale: shouldReduceMotion ? 1 : 0.75
-                    }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                    exit={{
-                      opacity: 0,
-                      rotate: shouldReduceMotion ? 0 : 90,
-                      scale: shouldReduceMotion ? 1 : 0.75
-                    }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <Sun size={15} />
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="moon"
-                    initial={{
-                      opacity: 0,
-                      rotate: shouldReduceMotion ? 0 : 90,
-                      scale: shouldReduceMotion ? 1 : 0.75
-                    }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                    exit={{
-                      opacity: 0,
-                      rotate: shouldReduceMotion ? 0 : -90,
-                      scale: shouldReduceMotion ? 1 : 0.75
-                    }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <Moon size={15} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <span className="theme-toggle-icon">
+                <AnimatePresence mode="wait" initial={false}>
+                  {theme === 'dark' ? (
+                    <motion.div
+                      key="sun"
+                      initial={{
+                        opacity: 0,
+                        rotate: shouldReduceMotion ? 0 : -90,
+                        scale: shouldReduceMotion ? 1 : 0.75,
+                      }}
+                      animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                      exit={{
+                        opacity: 0,
+                        rotate: shouldReduceMotion ? 0 : 90,
+                        scale: shouldReduceMotion ? 1 : 0.75,
+                      }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      <Sun size={14} />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="moon"
+                      initial={{
+                        opacity: 0,
+                        rotate: shouldReduceMotion ? 0 : 90,
+                        scale: shouldReduceMotion ? 1 : 0.75,
+                      }}
+                      animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                      exit={{
+                        opacity: 0,
+                        rotate: shouldReduceMotion ? 0 : -90,
+                        scale: shouldReduceMotion ? 1 : 0.75,
+                      }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      <Moon size={14} />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </span>
+              <TextRoll text={theme === 'dark' ? '[ Light ]' : '[ Dark ]'} />
             </button>
           </div>
         </div>
@@ -408,7 +522,7 @@ export default function App() {
         {/* Strategy Context Ribbon */}
         <div className="strategy-ribbon">
           <div className="strategy-ribbon-inner">
-            <span className="strategy-code">{activeVersion.code}</span>
+            <span className="strategy-code">[ {activeVersion.code.toUpperCase()} ]</span>
             <span className="strategy-divider">/</span>
             <span className="strategy-name">{activeVersion.name}</span>
             <span className="strategy-description">— {activeVersion.description}</span>
@@ -432,23 +546,71 @@ export default function App() {
           )}
 
           {messages.length === 0 ? (
-            /* Empty State Hero & Framer-Motion Staggered Starters */
+            /* Empty State Hero with Line-Mask Text Animation */
             <section className="empty-state">
-              <motion.div
-                className="empty-state-header"
-                initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <span className="section-label">Institutional Knowledge Base</span>
-                <h2 className="empty-state-title">Ask anything about GIFT.</h2>
-                <p className="empty-state-sub">
-                  Administrative facts on admissions, tuition fees, eligibility, hostel policies, and placements.
-                </p>
-              </motion.div>
+              <div className="empty-state-header">
+                <span className="section-label">[ Institutional Knowledge Base ]</span>
+                {/* Hero heading: clamp(2.6rem, 7vw, 5.5rem), line mask from y: 110% to 0, Instrument Serif italic accent */}
+                <h2 className="empty-state-title">
+                  <motion.div
+                    className="hero-heading-lines"
+                    initial="hidden"
+                    animate="show"
+                    variants={{
+                      hidden: {},
+                      show: {
+                        transition: {
+                          staggerChildren: shouldReduceMotion ? 0 : 0.08,
+                        },
+                      },
+                    }}
+                  >
+                    <div className="hero-line-mask">
+                      <motion.span
+                        className="hero-line-inner"
+                        variants={{
+                          hidden: { y: shouldReduceMotion ? 0 : '110%' },
+                          show: {
+                            y: 0,
+                            transition: {
+                              duration: 0.75,
+                              ease: [0.16, 1, 0.3, 1],
+                            },
+                          },
+                        }}
+                      >
+                        Ask <span className="hero-accent-serif">anything</span>
+                      </motion.span>
+                    </div>
 
+                    <div className="hero-line-mask">
+                      <motion.span
+                        className="hero-line-inner"
+                        variants={{
+                          hidden: { y: shouldReduceMotion ? 0 : '110%' },
+                          show: {
+                            y: 0,
+                            transition: {
+                              duration: 0.75,
+                              ease: [0.16, 1, 0.3, 1],
+                            },
+                          },
+                        }}
+                      >
+                        about GIFT.
+                      </motion.span>
+                    </div>
+                  </motion.div>
+                </h2>
+
+                <p className="empty-state-sub">
+                  Official administrative facts on admissions, tuition fees, eligibility, hostel policies, and placements.
+                </p>
+              </div>
+
+              {/* Starter Questions with Bracket Badges and Hover Shift */}
               <div className="starter-inquiries-block">
-                <span className="starter-label">Recommended Inquiries</span>
+                <span className="starter-label">[ Recommended Inquiries ]</span>
                 <motion.div
                   className="starter-grid"
                   initial="hidden"
@@ -481,15 +643,20 @@ export default function App() {
                       whileTap={shouldReduceMotion ? {} : { scale: 0.98 }}
                       transition={{ duration: 0.2 }}
                     >
-                      <span className="starter-query-text">{question}</span>
-                      <ArrowRight size={13} className="starter-arrow" />
+                      <div className="starter-content">
+                        <span className="starter-badge">[ 0{idx + 1} ]</span>
+                        <span className="starter-query-text">{question}</span>
+                      </div>
+                      <span className="starter-arrow-box">
+                        <ArrowRight size={14} className="starter-arrow" />
+                      </span>
                     </motion.button>
                   ))}
                 </motion.div>
               </div>
             </section>
           ) : (
-            /* Messages Stream with Framer-Motion Layout and AnimatePresence */
+            /* Messages Stream with Spring Physics and Word-by-Word Arrival */
             <div className="messages-stream">
               <AnimatePresence initial={false}>
                 {messages.map((msg) => (
@@ -515,34 +682,21 @@ export default function App() {
                           <p className="user-text">{msg.text}</p>
                         </div>
                         <div className="entry-meta user-meta">
-                          <time>{msg.timestamp}</time>
+                          <time>[ {msg.timestamp} ]</time>
                         </div>
                       </div>
                     ) : (
                       <div className="editorial-entry">
-                        {/* Bot Editorial Answer with Soft Fade */}
-                        <motion.div
-                          className="editorial-body"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          transition={{ duration: 0.3 }}
-                        >
-                          {msg.text.split('\n\n').map((paragraph, pIdx) => (
-                            <p key={pIdx} className="editorial-paragraph">
-                              {paragraph.split('\n').map((line, lIdx) => (
-                                <React.Fragment key={lIdx}>
-                                  {line}
-                                  {lIdx < paragraph.split('\n').length - 1 && <br />}
-                                </React.Fragment>
-                              ))}
-                            </p>
-                          ))}
-                        </motion.div>
+                        {/* Bot Editorial Answer with Word-by-Word Reveal */}
+                        <BotAnswer
+                          text={msg.text}
+                          shouldReduceMotion={shouldReduceMotion}
+                        />
 
-                        {/* Staggered Sources Pill Links */}
+                        {/* Staggered Sources Pill Links with Bracket Scores */}
                         {msg.sources && msg.sources.length > 0 && (
                           <div className="sources-container">
-                            <span className="sources-heading">Sources</span>
+                            <span className="sources-heading">[ Sources ]</span>
                             <motion.div
                               className="sources-pill-row"
                               initial="hidden"
@@ -578,7 +732,7 @@ export default function App() {
                                   <span className="source-title">{src.title || src.source}</span>
                                   {typeof src.score === 'number' && (
                                     <span className="source-score">
-                                      {Math.round(src.score * 100)}%
+                                      [ {Math.round(src.score * 100)}% ]
                                     </span>
                                   )}
                                   <ExternalLink size={10} className="source-icon" />
@@ -588,18 +742,18 @@ export default function App() {
                           </div>
                         )}
 
-                        {/* Metadata Footer */}
+                        {/* Metadata Footer with Bracket Labels & Copy Button */}
                         <footer className="editorial-footer">
                           <div className="footer-meta-left">
-                            <time>{msg.timestamp}</time>
+                            <time>[ {msg.timestamp} ]</time>
                             {typeof msg.latency === 'number' && (
                               <>
                                 <span className="meta-dot">•</span>
-                                <span className="meta-latency">{msg.latency}s</span>
+                                <span className="meta-latency">[ {msg.latency}s ]</span>
                               </>
                             )}
                             <span className="meta-dot">•</span>
-                            <span className="meta-version">{msg.version?.toUpperCase() || 'V4'}</span>
+                            <span className="meta-version">[ {msg.version?.toUpperCase() || 'V4'} ]</span>
                           </div>
 
                           <button
@@ -612,12 +766,12 @@ export default function App() {
                             {copiedId === msg.id ? (
                               <>
                                 <Check size={11} className="copy-icon-success" />
-                                <span>Copied</span>
+                                <TextRoll text="[ Copied ]" />
                               </>
                             ) : (
                               <>
                                 <Copy size={11} />
-                                <span>Copy</span>
+                                <TextRoll text="[ Copy ]" />
                               </>
                             )}
                           </button>
@@ -628,7 +782,7 @@ export default function App() {
                 ))}
               </AnimatePresence>
 
-              {/* Framer-Motion Animated Typing Indicator */}
+              {/* Looping Typing Indicator */}
               {isLoading && (
                 <motion.div
                   className="editorial-entry loading-entry"
@@ -755,9 +909,9 @@ export default function App() {
           </form>
 
           <div className="input-caption">
-            <span>Official College Knowledge Base</span>
+            <span className="input-caption-label">[ College Knowledge Base ]</span>
             <span className="caption-divider">•</span>
-            <span>Enter to send, Shift + Enter for new line</span>
+            <span className="input-caption-label">[ Enter to send, Shift + Enter for new line ]</span>
           </div>
         </div>
       </footer>

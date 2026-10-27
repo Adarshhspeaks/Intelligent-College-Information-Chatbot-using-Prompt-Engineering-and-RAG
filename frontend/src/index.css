@@ -1,11 +1,11 @@
 /* ==============================================================================
    GIFT Autonomous — Editorial RAG Knowledge Assistant
-   Design Direction: Luxury / Editorial Minimalist Design System
-   Dual Theme (Dark #0C0C0D / Light #FAFAF8), Framer-Motion Animations,
-   Fraunces Serif + Inter Sans Typography, and Restrained Muted Gold Accent.
+   Typography & Text Animation Upgrade
+   Inter Tight (400/500/600), Inter (400/500), and Instrument Serif Italic Accent.
+   Dual Theme (Dark #0C0C0D / Light #FAFAF8), Bracket Labels, and Text-Roll Motion.
    ============================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500&display=swap');
 
 :root {
   /* ============================================================================
@@ -39,9 +39,10 @@
   --status-offline: #EF4444;
   --send-btn-text: #FFFFFF;
 
-  /* Typography Stacks */
-  --font-serif: 'Fraunces', 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
+  /* Typography Stacks (No Fraunces/Playfair) */
+  --font-heading: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-serif-accent: 'Instrument Serif', Georgia, Cambria, 'Times New Roman', serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --col-max-width: 760px;
@@ -117,7 +118,13 @@ html, body {
   border: 0 !important;
 }
 
-/* Accessible focus rings */
+/* Accessible Focus Rings (:focus-visible only, no outline on click) */
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible) {
+  outline: none !important;
+}
+
 button:focus-visible,
 textarea:focus-visible,
 a:focus-visible,
@@ -140,6 +147,68 @@ a:focus-visible,
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--border-hover);
+}
+
+/* ==============================================================================
+   Typography Tokens & Small Bracket Labels
+   ============================================================================== */
+.bracket-label,
+.brand-eyebrow,
+.section-label,
+.starter-label,
+.sources-heading,
+.strategy-code,
+.strategy-badge,
+.footer-meta-left time,
+.meta-latency,
+.meta-version,
+.status-label,
+.starter-badge,
+.input-caption-label {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 500;
+}
+
+/* ==============================================================================
+   Text-Roll Animation Component
+   ============================================================================== */
+.text-roll {
+  display: inline-flex;
+  flex-direction: column;
+  height: 1.25em;
+  line-height: 1.25;
+  overflow: hidden;
+  position: relative;
+  vertical-align: middle;
+}
+
+.text-roll-primary,
+.text-roll-secondary {
+  display: inline-block;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.text-roll-secondary {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  color: var(--accent);
+}
+
+button:hover .text-roll-primary,
+a:hover .text-roll-primary,
+.starter-row:hover .text-roll-primary {
+  transform: translateY(-100%);
+}
+
+button:hover .text-roll-secondary,
+a:hover .text-roll-secondary,
+.starter-row:hover .text-roll-secondary {
+  transform: translateY(-100%);
 }
 
 /* ==============================================================================
@@ -179,7 +248,7 @@ a:focus-visible,
   gap: 16px;
 }
 
-/* Wordmark & Brand */
+/* Brand Wordmark: "GIFT®" (Registered mark only here) */
 .brand-group {
   display: flex;
   flex-direction: column;
@@ -187,11 +256,6 @@ a:focus-visible,
 }
 
 .brand-eyebrow {
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--accent);
   transition: color 250ms ease;
 }
@@ -203,12 +267,24 @@ a:focus-visible,
 }
 
 .brand-title {
-  font-family: var(--font-serif);
-  font-size: 1.25rem;
-  font-weight: 500;
+  font-family: var(--font-heading);
+  font-size: 1.35rem;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-main);
   transition: color 250ms ease;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.brand-mark {
+  font-family: var(--font-sans);
+  font-size: 0.6em;
+  vertical-align: super;
+  line-height: 0;
+  font-weight: 500;
+  color: var(--accent);
+  margin-left: 2px;
 }
 
 /* Status Indicator Pill */
@@ -216,7 +292,7 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: 999px;
   border: 1px solid var(--border-hairline);
   background: var(--bg-surface);
@@ -237,10 +313,6 @@ a:focus-visible,
 }
 
 .status-label {
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 600;
   color: var(--text-muted);
 }
 
@@ -251,21 +323,25 @@ a:focus-visible,
   gap: 8px;
 }
 
-/* Theme Toggle Button */
+/* Theme Toggle Button with Text-Roll */
 .theme-toggle-btn {
-  width: 34px;
-  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
   border-radius: 10px;
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   cursor: pointer;
   box-shadow: var(--shadow-subtle);
   position: relative;
   overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 500;
   transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease;
 }
 
@@ -275,18 +351,32 @@ a:focus-visible,
   background: var(--bg-surface-elevated);
 }
 
-/* Reset Button */
+.theme-toggle-btn:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: var(--shadow-subtle) !important;
+}
+
+.theme-toggle-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-toggle-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Reset / Clear Button */
 .clear-button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   background: var(--bg-surface);
   color: var(--text-muted);
   border: 1px solid var(--border-hairline);
   border-radius: 10px;
-  padding: 7px 11px;
-  font-size: 0.78rem;
-  font-weight: 500;
+  padding: 6px 12px;
   cursor: pointer;
   box-shadow: var(--shadow-subtle);
   transition: all 250ms ease;
@@ -314,9 +404,6 @@ a:focus-visible,
   border: 1px solid var(--border-hairline);
   border-radius: 10px;
   padding: 6px 12px;
-  font-family: var(--font-sans);
-  font-size: 0.82rem;
-  font-weight: 500;
   cursor: pointer;
   box-shadow: var(--shadow-subtle);
   transition: background-color 250ms ease, border-color 250ms ease, box-shadow 250ms ease;
@@ -328,14 +415,12 @@ a:focus-visible,
 }
 
 .version-trigger-code {
-  font-family: var(--font-mono);
+  font-family: var(--font-heading);
+  font-size: 11px;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: var(--accent);
-  letter-spacing: 0.04em;
-}
-
-.version-trigger-label {
-  color: var(--text-main);
 }
 
 .version-chevron {
@@ -392,17 +477,21 @@ a:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.82rem;
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-main);
 }
 
 .version-option-code {
-  font-family: var(--font-mono);
+  font-family: var(--font-heading);
+  font-size: 11px;
+  letter-spacing: 0.08em;
   color: var(--accent);
 }
 
 .version-option-desc {
+  font-family: var(--font-sans);
   font-size: 0.72rem;
   color: var(--text-muted);
   margin-top: 2px;
@@ -443,10 +532,7 @@ a:focus-visible,
 }
 
 .strategy-code {
-  font-family: var(--font-mono);
-  font-weight: 600;
   color: var(--accent);
-  letter-spacing: 0.04em;
 }
 
 .strategy-divider {
@@ -455,12 +541,17 @@ a:focus-visible,
 }
 
 .strategy-name {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   font-weight: 600;
   color: var(--text-main);
   margin-right: 6px;
 }
 
 .strategy-description {
+  font-family: var(--font-sans);
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -500,12 +591,12 @@ a:focus-visible,
 }
 
 /* ==============================================================================
-   Empty State (Editorial Hero & Hairline Starter Inquiries)
+   Empty State (Hero Typography & Text Animation)
    ============================================================================== */
 .empty-state {
   display: flex;
   flex-direction: column;
-  padding: 36px 0 20px;
+  padding: 32px 0 20px;
 }
 
 .empty-state-header {
@@ -514,27 +605,49 @@ a:focus-visible,
 
 .section-label {
   display: inline-block;
-  font-family: var(--font-sans);
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: var(--accent);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
+/* Hero Heading: clamp(2.6rem, 7vw, 5.5rem), weight 500, line-height 0.95, letter-spacing -0.04em */
 .empty-state-title {
-  font-family: var(--font-serif);
-  font-size: 2.5rem;
-  font-weight: 400;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  font-family: var(--font-heading);
+  font-size: clamp(2.6rem, 7vw, 5.5rem);
+  font-weight: 500;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
   color: var(--text-main);
-  margin-bottom: 12px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Overflow hidden mask for each line in hero heading */
+.hero-line-mask {
+  overflow: hidden;
+  display: block;
+  line-height: 1.05;
+  padding-bottom: 0.06em;
+}
+
+.hero-line-inner {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* Instrument Serif italic accent word */
+.hero-accent-serif {
+  font-family: var(--font-serif-accent);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--accent);
+  padding: 0 0.06em;
 }
 
 .empty-state-sub {
-  font-size: 0.95rem;
+  font-family: var(--font-sans);
+  font-size: 0.98rem;
   line-height: 1.6;
   color: var(--text-muted);
   max-width: 580px;
@@ -548,10 +661,6 @@ a:focus-visible,
 }
 
 .starter-label {
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--text-muted);
 }
 
@@ -565,33 +674,74 @@ a:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: 14px;
-  padding: 13px 16px;
+  padding: 15px 18px;
   text-align: left;
   cursor: pointer;
   color: var(--text-main);
   box-shadow: var(--shadow-subtle);
   transition: background-color 250ms ease, border-color 250ms ease, box-shadow 250ms ease;
+  overflow: hidden;
 }
 
+.starter-content {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.starter-badge {
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+}
+
+/* Question text in 18px; on hover shifts 6px right */
 .starter-query-text {
-  font-size: 0.84rem;
-  line-height: 1.45;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
   color: var(--text-main);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+  will-change: transform;
+}
+
+.starter-row:hover .starter-query-text {
+  transform: translateX(6px);
+  color: var(--text-main);
+}
+
+.starter-row:hover .starter-badge {
+  color: var(--accent);
+}
+
+/* Arrow slides in on hover */
+.starter-arrow-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  overflow: hidden;
+  position: relative;
 }
 
 .starter-arrow {
   color: var(--text-muted);
-  flex-shrink: 0;
-  transition: transform 0.18s ease, color 0.18s ease;
+  transform: translateX(-8px);
+  opacity: 0.3;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, color 0.2s ease;
 }
 
 .starter-row:hover .starter-arrow {
+  transform: translateX(0);
+  opacity: 1;
   color: var(--accent);
-  transform: translateX(3px);
 }
 
 /* ==============================================================================
@@ -609,7 +759,7 @@ a:focus-visible,
   width: 100%;
 }
 
-/* --- User Bubble (Right Aligned Bubble with Hairline Border) --- */
+/* --- User Bubble --- */
 .message-entry.user {
   align-items: flex-end;
 }
@@ -632,20 +782,25 @@ a:focus-visible,
 }
 
 .user-text {
-  font-size: 0.94rem;
+  font-family: var(--font-sans);
+  font-size: 15px;
   line-height: 1.55;
+  letter-spacing: -0.005em;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
 .entry-meta.user-meta {
   margin-top: 6px;
-  font-size: 0.68rem;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--text-faint);
-  letter-spacing: 0.02em;
 }
 
-/* --- Bot Editorial Answer (Left Aligned, NO BUBBLE, Pure Editorial) --- */
+/* --- Bot Editorial Answer: 16-17px, line-height 1.65, letter-spacing -0.005em, max-width 62ch --- */
 .message-entry.bot {
   align-items: flex-start;
 }
@@ -657,21 +812,33 @@ a:focus-visible,
 }
 
 .editorial-body {
+  font-family: var(--font-sans);
   color: var(--text-main);
-  font-size: 0.97rem;
-  line-height: 1.72;
+  font-size: 16.5px;
+  line-height: 1.65;
+  letter-spacing: -0.005em;
+  max-width: 62ch;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
 .editorial-paragraph {
   margin-bottom: 14px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .editorial-paragraph:last-child {
   margin-bottom: 0;
 }
 
-/* --- Compact Sources Row (Pill Links, max 2 lines) --- */
+/* Word Reveal Animation Elements */
+.reveal-word {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+/* --- Compact Sources Row with Bracket Labels --- */
 .sources-container {
   margin-top: 16px;
   display: flex;
@@ -680,10 +847,6 @@ a:focus-visible,
 }
 
 .sources-heading {
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--accent);
 }
 
@@ -718,8 +881,9 @@ a:focus-visible,
 }
 
 .source-score {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--font-heading);
+  font-size: 10px;
+  letter-spacing: 0.05em;
   padding: 1px 4px;
   background-color: var(--bg-surface-elevated);
   border-radius: 4px;
@@ -741,7 +905,7 @@ a:focus-visible,
   color: var(--accent);
 }
 
-/* --- Editorial Footer (Latency, Version, and Copy Button) --- */
+/* --- Editorial Footer (Latency & Version Bracket Tags, Copy Button) --- */
 .editorial-footer {
   margin-top: 14px;
   display: flex;
@@ -755,29 +919,24 @@ a:focus-visible,
 .footer-meta-left {
   display: inline-flex;
   align-items: center;
-  font-size: 0.7rem;
+  gap: 4px;
   color: var(--text-muted);
-  letter-spacing: 0.03em;
 }
 
 .meta-dot {
-  margin: 0 6px;
+  margin: 0 4px;
   color: var(--text-faint);
 }
 
 .meta-latency {
-  font-family: var(--font-mono);
   color: var(--text-muted);
 }
 
 .meta-version {
-  font-family: var(--font-mono);
-  font-weight: 600;
   color: var(--accent);
-  letter-spacing: 0.05em;
 }
 
-/* Copy Button (Revealed on entry hover or focus) */
+/* Copy Button with Text-Roll */
 .copy-action-btn {
   display: inline-flex;
   align-items: center;
@@ -786,10 +945,14 @@ a:focus-visible,
   border: 1px solid transparent;
   border-radius: 6px;
   padding: 3px 8px;
-  font-size: 0.72rem;
   color: var(--text-muted);
   cursor: pointer;
   opacity: 0;
+  font-family: var(--font-heading);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 500;
   transition: opacity 0.18s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -831,7 +994,8 @@ a:focus-visible,
 
 .slow-notice {
   margin-top: 8px;
-  font-size: 0.76rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   color: var(--text-muted);
   font-style: italic;
 }
@@ -882,7 +1046,7 @@ a:focus-visible,
   outline: none;
   color: var(--text-main);
   font-family: var(--font-sans);
-  font-size: 0.92rem;
+  font-size: 0.95rem;
   line-height: 1.5;
   resize: none;
   max-height: 160px;
@@ -899,7 +1063,7 @@ a:focus-visible,
   cursor: not-allowed;
 }
 
-/* Circular Accent Send Button */
+/* Circular Accent Send Button with Loading Morph */
 .submit-circle-btn {
   width: 38px;
   height: 38px;
@@ -922,7 +1086,6 @@ a:focus-visible,
   cursor: not-allowed;
 }
 
-/* Spinner Icon */
 .send-spinner {
   animation: spin 1s linear infinite;
 }
@@ -942,9 +1105,11 @@ a:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 0.68rem;
   color: var(--text-faint);
-  letter-spacing: 0.02em;
+}
+
+.input-caption-label {
+  font-size: 11px;
 }
 
 .caption-divider {
@@ -952,52 +1117,153 @@ a:focus-visible,
 }
 
 /* ==============================================================================
-   Mobile Responsiveness (No horizontal scroll, 100dvh full height)
+   Reduced Motion Preferences
+   ============================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .text-roll-primary,
+  .text-roll-secondary,
+  .starter-query-text,
+  .starter-arrow,
+  .hero-line-inner,
+  .reveal-word {
+    transition: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* ==============================================================================
+   Mobile Responsiveness (Down to 360px wide, no horizontal scroll)
    ============================================================================== */
 @media (max-width: 640px) {
   .masthead-inner {
-    padding: 12px 16px 10px;
+    padding: 10px 14px 8px;
   }
 
   .brand-title {
-    font-size: 1.1rem;
+    font-size: 1.15rem;
   }
 
-  .strategy-ribbon-inner {
-    padding: 6px 16px;
-    font-size: 0.72rem;
+  /* Hide strategy description strip on mobile to keep input visible without scrolling */
+  .strategy-ribbon {
+    display: none;
+  }
+
+  .conversation-stage {
+    padding-bottom: 96px;
   }
 
   .conversation-container {
-    padding: 20px 16px 16px;
+    padding: 10px 14px 8px;
   }
 
   .empty-state {
-    padding: 20px 0 16px;
+    padding: 8px 0 6px;
+  }
+
+  .empty-state-header {
+    margin-bottom: 12px;
+  }
+
+  .section-label {
+    margin-bottom: 6px;
+    font-size: 10px;
   }
 
   .empty-state-title {
-    font-size: 1.85rem;
+    font-size: clamp(2.2rem, 10vw, 3.2rem);
+    line-height: 0.98;
+    letter-spacing: -0.025em;
+    margin-bottom: 8px;
+  }
+
+  .empty-state-sub {
+    font-size: 0.85rem;
+    line-height: 1.35;
+  }
+
+  .starter-inquiries-block {
+    gap: 6px;
+  }
+
+  .starter-label {
+    font-size: 10px;
   }
 
   .starter-grid {
     grid-template-columns: 1fr;
+    gap: 6px;
   }
 
   .starter-row {
-    padding: 11px 14px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    gap: 8px;
+  }
+
+  .starter-content {
+    gap: 2px;
+  }
+
+  .starter-badge {
+    font-size: 10px;
+  }
+
+  .starter-query-text {
+    font-size: 13.5px;
+    line-height: 1.25;
+    letter-spacing: -0.005em;
+  }
+
+  .starter-arrow-box {
+    width: 20px;
+    height: 20px;
+  }
+
+  .editorial-body {
+    font-size: 15px;
+    line-height: 1.6;
   }
 
   .user-bubble-wrapper {
     max-width: 90%;
   }
 
+  .user-bubble {
+    padding: 10px 14px;
+  }
+
+  .user-text {
+    font-size: 14px;
+  }
+
+  .input-dock {
+    padding-top: 8px;
+  }
+
   .input-dock-inner {
-    padding: 0 14px 14px;
+    padding: 0 12px 8px;
+    gap: 4px;
+  }
+
+  .input-bar {
+    padding: 6px 10px 6px 12px;
+    border-radius: 12px;
+  }
+
+  .chat-textarea {
+    font-size: 0.88rem;
+    padding: 3px 0;
+  }
+
+  .submit-circle-btn {
+    width: 34px;
+    height: 34px;
   }
 
   .input-caption {
-    font-size: 0.64rem;
+    font-size: 10px;
+    gap: 6px;
   }
 
   .copy-action-btn {
