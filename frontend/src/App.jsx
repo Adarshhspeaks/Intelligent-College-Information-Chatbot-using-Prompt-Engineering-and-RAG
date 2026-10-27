@@ -430,6 +430,13 @@ export default function App() {
           <div className="brand-group">
             <span className="brand-eyebrow">[ Institutional Intelligence ]</span>
             <div className="brand-row">
+              <img
+                src="/favicon.svg"
+                alt="GIFT Autonomous Crest"
+                className="brand-logo-img"
+                width="28"
+                height="28"
+              />
               {/* Wordmark: "GIFT®" (small superscript nowhere else) */}
               <h1 className="brand-title">
                 GIFT<span className="brand-mark">®</span>
