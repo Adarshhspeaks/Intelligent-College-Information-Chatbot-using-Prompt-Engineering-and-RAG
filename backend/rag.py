@@ -3,7 +3,7 @@ backend/rag.py - Retrieval-Augmented Generation Pipeline
 --------------------------------------------------------
 Coordinates the entire RAG cycle:
 1. Receives the user question and desired prompt version (v1, v2, v3).
-2. For v2 & v3: Queries the ChromaDB vector database using `retrieve(question, k=4)`.
+2. For v2 & v3: Queries the ChromaDB vector database using `retrieve(question, k=8)`.
    (v1 skips retrieval to demonstrate pure zero-shot LLM baseline).
 3. Synthesizes retrieved context and question into the prompt via `build_prompt()`.
 4. Executes LLM inference via the Gemini wrapper.
@@ -72,7 +72,7 @@ def init_rag_pipeline(provider: str = "gemini"):
     print("[Startup] RAG pipeline fully initialized!")
 
 
-def get_retrieved_chunks(question: str, k: int = 4) -> List[Dict[str, Any]]:
+def get_retrieved_chunks(question: str, k: int = 8) -> List[Dict[str, Any]]:
     """
     Retrieve top-k relevant chunks from ChromaDB using cached retriever.
     Safely handles scenarios where database is empty or not yet populated.
@@ -174,7 +174,7 @@ def answer(
     chunks = []
     if v_norm in {"v2", "v3"}:
         print(f"[RAG Step 1/3] Retrieving context chunks from vector DB for query: '{question}'...")
-        chunks = get_retrieved_chunks(question, k=4)
+        chunks = get_retrieved_chunks(question, k=8)
     t_retrieval = time.perf_counter() - t_retrieval_start
     print(f"[RAG Step 1/3] Retrieval completed in {t_retrieval:.3f}s ({len(chunks)} chunks retrieved)")
 

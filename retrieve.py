@@ -12,7 +12,7 @@ _model = SentenceTransformer(MODEL_NAME)
 _col = chromadb.PersistentClient(path=DB_PATH).get_collection(COLLECTION)
 
 
-def retrieve(query, k=4):
+def retrieve(query, k=8):
     emb = _model.encode([query], normalize_embeddings=True).tolist()
     res = _col.query(query_embeddings=emb, n_results=k)
     return [

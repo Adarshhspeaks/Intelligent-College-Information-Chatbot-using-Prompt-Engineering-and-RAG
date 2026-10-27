@@ -7,7 +7,7 @@ Workflow Nodes:
 1. classify: Combines intent classification (greeting | off_topic | college)
    and query reformulation (Hinglish/vague -> clean English query) in ONE LLM call returning JSON.
 2. retrieve: Queries ChromaDB vector store with BOTH original question and rewritten query,
-   merging and deduplicating chunks to keep top 4 by score.
+   merging and deduplicating chunks to keep top 8 by score.
 3. grade: Checks top retrieval similarity score.
    - First attempt: If score >= HIGH_CONFIDENCE_THRESHOLD (0.55), fast-path approves without LLM call.
      Borderline (0.25 <= score < 0.55) runs LLM grader (answer yes if chunks contain ANY requested facts, even partially).
@@ -286,14 +286,14 @@ def retrieve_node(state: GraphState) -> GraphState:
     rewritten_q = (state.get("rewritten_query") or "").strip()
 
     # Search with BOTH the original question and the rewritten query
-    chunks_orig = get_retrieved_chunks(orig_q, k=4) if orig_q else []
+    chunks_orig = get_retrieved_chunks(orig_q, k=8) if orig_q else []
 
     if rewritten_q and rewritten_q.lower() != orig_q.lower():
-        chunks_rewritten = get_retrieved_chunks(rewritten_q, k=4)
+        chunks_rewritten = get_retrieved_chunks(rewritten_q, k=8)
     else:
         chunks_rewritten = []
 
-    # Merge the chunks, deduplicate, and keep the top 4 by score
+    # Merge the chunks, deduplicate, and keep the top 8 by score
     merged: Dict[str, Dict[str, Any]] = {}
     for c in chunks_orig + chunks_rewritten:
         key = c.get("text", "").strip()
@@ -303,8 +303,8 @@ def retrieve_node(state: GraphState) -> GraphState:
         if key not in merged or c.get("score", 0.0) > merged[key].get("score", 0.0):
             merged[key] = c
 
-    # Sort descending by score and keep top 4
-    chunks = sorted(merged.values(), key=lambda x: x.get("score", 0.0), reverse=True)[:4]
+    # Sort descending by score and keep top 8
+    chunks = sorted(merged.values(), key=lambda x: x.get("score", 0.0), reverse=True)[:8]
     t_elapsed = time.perf_counter() - t0
 
     best_score = max([d.get("score", 0.0) for d in chunks], default=0.0)
@@ -382,7 +382,7 @@ def grade_node(state: GraphState, llm: BaseLLM) -> GraphState:
     # The LLM grader may only trigger a rewrite, never a final fallback on its own.
     llm_calls += 1
     query = state.get("question") or state.get("rewritten_query") or ""
-    context_snippets = "\n---\n".join([f"[{i+1}] {d.get('text', '')[:600]}" for i, d in enumerate(docs[:4])])
+    context_snippets = "\n---\n".join([f"[{i+1}] {d.get('text', '')[:600]}" for i, d in enumerate(docs[:8])])
     prompt = (
         f"User Query: {query}\n\n"
         f"Retrieved Context:\n{context_snippets}\n\n"

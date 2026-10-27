@@ -5,13 +5,14 @@ Inspects retrieval performance for questions 8, 12, and 14 from evaluation/quest
 - Retrieves the top 10 chunks for each question (k=10)
 - Prints rank, score, source title, and first 200 characters
 - Evaluates keyword occurrences in each chunk:
-    * Q8: "80%"
-    * Q12: "Trilochan" and "Ph.D"
-    * Q14: "1st week" or "July"
+    * Q8: regex r"attendance[^.]{0,80}80\s?%"
+    * Q12: "Trilochan" AND "Qualification"
+    * Q14: "1st week" AND "August"
 - Reports at which rank the first chunk containing the target keyword(s) appears.
 """
 
 import sys
+import re
 import json
 from pathlib import Path
 
@@ -36,26 +37,26 @@ def inspect_retrieval():
     targets = {
         8: {
             "name": "Q8",
-            "rule": "Keyword: '80%'",
+            "rule": r'Regex: r"attendance[^.]{0,80}80\s?%"',
             "eval": lambda text: (
-                "80%" in text,
-                f"'80%': {'80%' in text}"
+                bool(re.search(r"attendance[^.]{0,80}80\s?%", text, re.IGNORECASE)),
+                f"regex match: {bool(re.search(r'attendance[^.]{0,80}80\s?%', text, re.IGNORECASE))}"
             )
         },
         12: {
             "name": "Q12",
-            "rule": "Keywords: 'Trilochan' and 'Ph.D'",
+            "rule": "Keywords: 'Trilochan' AND 'Qualification'",
             "eval": lambda text: (
-                ("trilochan" in text.lower()) and ("ph.d" in text.lower() or "phd" in text.lower()),
-                f"'Trilochan': {'trilochan' in text.lower()}, 'Ph.D': {'ph.d' in text.lower() or 'phd' in text.lower()}"
+                ("trilochan" in text.lower()) and ("qualification" in text.lower()),
+                f"'Trilochan': {'trilochan' in text.lower()}, 'Qualification': {'qualification' in text.lower()}"
             )
         },
         14: {
             "name": "Q14",
-            "rule": "Keywords: '1st week' or 'July'",
+            "rule": "Keywords: '1st week' AND 'August'",
             "eval": lambda text: (
-                ("1st week" in text.lower()) or ("july" in text.lower()),
-                f"'1st week': {'1st week' in text.lower()}, 'July': {'july' in text.lower()}"
+                ("1st week" in text.lower()) and ("august" in text.lower()),
+                f"'1st week': {'1st week' in text.lower()}, 'August': {'august' in text.lower()}"
             )
         }
     }
