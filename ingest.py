@@ -7,8 +7,8 @@ import re
 import time
 import requests
 import chromadb
+from chromadb.utils import embedding_functions
 from bs4 import BeautifulSoup
-from sentence_transformers import SentenceTransformer
 
 # PDF Extractors with fallback ladder: PyMuPDF (fitz) -> pdfplumber -> pypdf
 try:
@@ -431,14 +431,18 @@ def main():
     if not urls:
         raise SystemExit("Add URLs to urls.txt first.")
 
-    print(f"Loading embedding model '{MODEL_NAME}'...")
-    model = SentenceTransformer(MODEL_NAME)
+    print("Loading ONNX embedding model 'all-MiniLM-L6-v2' (lightweight, torch-free)...")
+    ef = embedding_functions.ONNXMiniLM_L6_V2()
     client = chromadb.PersistentClient(path=DB_PATH)
     try:
         client.delete_collection(COLLECTION)
     except Exception:
         pass
-    col = client.create_collection(COLLECTION, metadata={"hnsw:space": "cosine"})
+    col = client.create_collection(
+        COLLECTION,
+        embedding_function=ef,
+        metadata={"hnsw:space": "cosine"}
+    )
 
     total = 0
     print(f"\nIngesting {len(urls)} source URLs/PDFs into ChromaDB...")
@@ -460,7 +464,6 @@ def main():
         col.add(
             ids=[f"{base}-{i}" for i in range(len(chunks))],
             documents=title_prefixed_chunks,
-            embeddings=model.encode(title_prefixed_chunks, normalize_embeddings=True).tolist(),
             metadatas=[{"source": url, "title": title, "chunk": i} for i in range(len(chunks))],
         )
         total += len(chunks)

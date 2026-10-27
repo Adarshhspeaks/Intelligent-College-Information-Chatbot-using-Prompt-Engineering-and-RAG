@@ -232,7 +232,9 @@ if FRONTEND_DIST.exists() and (FRONTEND_DIST / "index.html").exists():
 
 
 if __name__ == "__main__":
+    import os
     import uvicorn
-    print("Starting College RAG FastAPI server on http://127.0.0.1:8000 ...")
-    uvicorn.run("backend.main:app", host="127.0.0.1", port=8000, reload=True)
+    port = int(os.environ.get("PORT", 8000))
+    print(f"Starting College RAG FastAPI server on port {port} ...")
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=port)
 

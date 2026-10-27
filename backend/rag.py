@@ -47,15 +47,15 @@ def init_rag_pipeline(provider: str = "gemini"):
     if _IS_INITIALIZED:
         return
 
-    print("[Startup] Pre-loading embedding model, ChromaDB collection, and LLM...")
+    print("[Startup] Pre-loading ONNX embedding model, ChromaDB collection, and LLM...")
     t0 = time.perf_counter()
     try:
-        from retrieve import retrieve, _model, _col
+        from retrieve import retrieve, _ef, _col
         _RETRIEVER_FUNC = retrieve
-        # Warm up sentence transformer encoder once so weights are in RAM
-        _model.encode(["system startup warmup"])
+        # Warm up ONNX embedding model once so weights/session are in RAM
+        _ef(["system startup warmup"])
         t_embed = time.perf_counter() - t0
-        print(f"[Startup] SentenceTransformer & ChromaDB ready in {t_embed:.2f}s")
+        print(f"[Startup] ONNX Embedding Model & ChromaDB ready in {t_embed:.2f}s")
     except Exception as e:
         print(f"[Startup Warning] Could not preload ChromaDB/retriever: {e}")
 

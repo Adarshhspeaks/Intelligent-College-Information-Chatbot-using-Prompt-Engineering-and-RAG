@@ -2,23 +2,28 @@
 Run: python retrieve.py
 """
 import chromadb
-from sentence_transformers import SentenceTransformer
+from chromadb.utils import embedding_functions
 
 DB_PATH = "chroma_db"
 COLLECTION = "college"
-MODEL_NAME = "all-MiniLM-L6-v2"
 
-_model = SentenceTransformer(MODEL_NAME)
-_col = chromadb.PersistentClient(path=DB_PATH).get_collection(COLLECTION)
+_ef = embedding_functions.ONNXMiniLM_L6_V2()
+_col = chromadb.PersistentClient(path=DB_PATH).get_or_create_collection(
+    name=COLLECTION,
+    embedding_function=_ef,
+    metadata={"hnsw:space": "cosine"}
+)
 
 
 def retrieve(query, k=8):
-    emb = _model.encode([query], normalize_embeddings=True).tolist()
-    res = _col.query(query_embeddings=emb, n_results=k)
+    res = _col.query(query_texts=[query], n_results=k)
+    if not res or not res.get("documents") or not res["documents"][0]:
+        return []
     return [
-        {"text": d, "source": m["source"], "title": m["title"], "score": round(1 - dist, 3)}
+        {"text": d, "source": m.get("source", ""), "title": m.get("title", ""), "score": round(1 - dist, 3)}
         for d, m, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0])
     ]
+
 
 
 if __name__ == "__main__":

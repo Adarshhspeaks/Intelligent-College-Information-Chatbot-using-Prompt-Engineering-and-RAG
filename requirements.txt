@@ -1,7 +1,7 @@
 requests
 beautifulsoup4
 chromadb
-sentence-transformers
+onnxruntime
 fastapi
 uvicorn
 python-dotenv
@@ -10,5 +10,6 @@ pydantic
 pypdf
 pymupdf
 langgraph
+
 
 

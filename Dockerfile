@@ -8,34 +8,21 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-# Stage 2: Python Backend & Unified Runtime
+# Stage 2: Python Backend & Lightweight ONNX Runtime (Render 512 MB RAM compliant)
 FROM python:3.11-slim
 
 # Prevent Python from writing bytecode and buffer stdout/stderr
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    HOME=/home/user \
-    PATH=/home/user/.local/bin:$PATH \
-    HF_HOME=/home/user/.cache/huggingface \
-    TRANSFORMERS_CACHE=/home/user/.cache/huggingface/hub \
-    TORCH_HOME=/home/user/.cache/torch
-
-# Create non-root user (UID 1000) required by Hugging Face Spaces
-RUN useradd -m -u 1000 user && \
-    mkdir -p /home/user/.cache/huggingface /home/user/.cache/torch && \
-    chown -R user:user /home/user
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install CPU-only PyTorch first to keep image lightweight
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
-
-# Install application dependencies
+# Install application dependencies (onnxruntime, chromadb, fastapi, etc. - NO torch)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Pre-download the all-MiniLM-L6-v2 model at build time for fast startup
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+# Pre-download the ONNX all-MiniLM-L6-v2 model at build time for instant cold starts
+RUN python -c "from chromadb.utils import embedding_functions; ef = embedding_functions.ONNXMiniLM_L6_V2(); ef(['download model warmup'])"
 
 # Copy backend, scripts, and configuration
 COPY backend/ ./backend/
@@ -44,17 +31,11 @@ COPY ingest.py retrieve.py urls.txt pyrefly.toml ./
 # Copy built frontend from Stage 1 into frontend/dist
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
-# Run ingest.py at build time to create chroma_db. Build fails loudly if ingestion errors.
+# Run ingest.py at build time to create chroma_db. Fail the build loudly on error.
 RUN python ingest.py
 
-# Ensure all application files, cache, and chroma_db are owned by non-root user
-RUN chown -R user:user /app /home/user
+# Expose Render default port
+EXPOSE 10000
 
-# Switch to non-root user
-USER user
-
-# Expose Hugging Face Spaces port
-EXPOSE 7860
-
-# Start unified server with uvicorn
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "7860"]
+# Start unified server with single worker to keep memory well under 512 MB
+CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]
