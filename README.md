@@ -1,6 +1,17 @@
+---
+title: GIFT College RAG Assistant
+emoji: 🎓
+colorFrom: yellow
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Intelligent College Information Chatbot Using Prompt Engineering and RAG
 
 An enterprise-grade, explainable Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **ChromaDB**, **Sentence Transformers**, and the official **Google Gemini API (`google-genai`)**, paired with a modern dark-mode **React (Vite)** chat interface.
+
 
 This project specifically investigates and evaluates the impact of **four distinct strategies** (v1 Zero-Shot, v2 Few-Shot RAG, v3 Grounded RAG, and v4 Agentic RAG with LangGraph) on accuracy, latency, and hallucination reduction for college administrative queries.
 
@@ -205,6 +216,39 @@ cd frontend
 npm run dev
 ```
 Open your browser and navigate to **`http://localhost:5173`**.
+
+---
+
+## 🚀 Deployment (Hugging Face Spaces)
+
+This repository is configured for single-container deployment on Hugging Face Spaces using the Docker SDK, serving both the FastAPI backend and built React frontend on port `7860`.
+
+### 1. Create a Hugging Face Space
+1. Navigate to [Hugging Face Spaces](https://huggingface.co/new-space).
+2. Set your Space name (e.g., `gift-college-rag`).
+3. Select **Docker** as the Space SDK and choose the **Blank** template.
+4. Select the standard **Free (CPU)** hardware tier.
+
+### 2. Configure Space Secrets
+Under **Settings -> Variables and secrets**, create the following Space Secret:
+- `GEMINI_API_KEY`: Your Google Gemini API key from [Google AI Studio](https://aistudio.google.com/) (*Required; never committed to git*).
+- `GEMINI_MODEL`: (Optional) Defaults to `gemini-flash-lite-latest`.
+
+### 3. Deploy via Git
+```bash
+git remote add space https://huggingface.co/spaces/<your-username>/<your-space-name>
+git push space main
+```
+
+### 4. Container Build & Rebuild Steps
+- **Stage 1 (Node 20 Alpine)**: Runs `npm ci && npm run build` to compile the React frontend into `frontend/dist`.
+- **Stage 2 (Python 3.11 Slim)**:
+  - Installs lightweight CPU-only PyTorch and application dependencies.
+  - Pre-downloads `all-MiniLM-L6-v2` at build time for sub-second container startup.
+  - Runs `python ingest.py` at build time to construct the `chroma_db` vector database (fails build loudly if scraping/embedding errors).
+  - Configures non-root user (UID 1000) with writable HF cache directories.
+  - Starts Uvicorn on port `7860`, mounting `frontend/dist` as static assets at `/`.
+- **Triggering Rebuilds**: Click **"Factory rebuild"** in Space Settings or push a new commit to rebuild the container and refresh vector embeddings.
 
 ---
 

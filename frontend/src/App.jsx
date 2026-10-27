@@ -18,7 +18,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 
-const API_BASE_URL = 'http://127.0.0.1:8000';
+const API_BASE_URL = '';
 
 const SUGGESTED_QUESTIONS = [
   "What is the annual tuition fee for B.Tech CSE at GIFT?",
@@ -233,7 +233,7 @@ export default function App() {
   const [theme, setTheme] = useState(getInitialTheme);
   const [messages, setMessages] = useState([]);
   const [inputQuery, setInputQuery] = useState('');
-  const [selectedVersion, setSelectedVersion] = useState('v4');
+  const [selectedVersion, setSelectedVersion] = useState('v3');
   const [isVersionMenuOpen, setIsVersionMenuOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSlowLoading, setIsSlowLoading] = useState(false);
@@ -312,6 +312,11 @@ export default function App() {
     const query = (queryToSend || inputQuery).trim();
     if (!query || isLoading) return;
 
+    if (query.length > 300) {
+      setErrorBanner("Question is too long (maximum 300 characters allowed).");
+      return;
+    }
+
     setErrorBanner('');
     setInputQuery('');
     if (textareaRef.current) {
@@ -348,6 +353,9 @@ export default function App() {
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
+        if (response.status === 429) {
+          throw new Error("Too many requests, please wait a minute.");
+        }
         throw new Error(errData.detail || `Server error (${response.status})`);
       }
 
@@ -366,11 +374,19 @@ export default function App() {
       setMessages((prev) => [...prev, botMsg]);
     } catch (err) {
       console.error('Chat error:', err);
-      setErrorBanner(err.message || 'Unable to connect to the backend.');
+      const isRateLimit = err.message && (
+        err.message.toLowerCase().includes('too many requests') ||
+        err.message.includes('429')
+      );
+      const friendlyMsg = isRateLimit
+        ? "Too many requests, please wait a minute."
+        : `Unable to retrieve answer (${err.message}).`;
+
+      setErrorBanner(friendlyMsg);
       const errorBotMsg = {
         id: (Date.now() + 1).toString(),
         sender: 'bot',
-        text: `Error: Unable to retrieve answer (${err.message}). Please ensure the backend server is running on http://127.0.0.1:8000.`,
+        text: friendlyMsg,
         sources: [],
         latency: 0,
         version: selectedVersion,
@@ -905,9 +921,10 @@ export default function App() {
             <textarea
               ref={textareaRef}
               rows={1}
+              maxLength={300}
               className="chat-textarea"
               style={{ outline: 'none', boxShadow: 'none' }}
-              placeholder="Ask about admissions, fees, cutoffs, hostels, scholarships..."
+              placeholder="Ask about admissions, fees, cutoffs, hostels, scholarships (max 300 chars)..."
               value={inputQuery}
               onChange={(e) => setInputQuery(e.target.value)}
               onKeyDown={handleKeyDown}

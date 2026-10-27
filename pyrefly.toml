@@ -1,0 +1,16 @@
+# Pyrefly Configuration
+# https://pyrefly.org
+
+[tool.pyrefly]
+ignore-missing-imports = [
+    "dotenv",
+    "dotenv.*",
+    "google",
+    "google.*",
+    "google.genai",
+    "google.genai.*",
+]
+
+[errors]
+missing-import = "ignore"
+bad-return = "ignore"

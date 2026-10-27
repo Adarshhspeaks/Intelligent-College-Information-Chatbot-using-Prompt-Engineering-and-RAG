@@ -18,10 +18,12 @@ import os
 import time
 from abc import ABC, abstractmethod
 from typing import Optional
-from dotenv import load_dotenv
-
-# Load environment variables from .env file
-load_dotenv()
+try:
+    from dotenv import load_dotenv  # type: ignore
+    # Load environment variables from .env file
+    load_dotenv()
+except ImportError:
+    pass
 
 
 class BaseLLM(ABC):
@@ -58,21 +60,24 @@ class GeminiLLM(BaseLLM):
         api_key: Optional[str] = None,
         model_name: Optional[str] = None,
     ):
-        # Read API key from parameter or environment
+        # GEMINI_API_KEY and GEMINI_MODEL come only from environment variables (HF Space secrets)
         self.api_key = api_key or os.getenv("GEMINI_API_KEY")
-        # Default model is fast, accurate, and cost-effective (<1.5s latency)
         self.model_name = model_name or os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")
         self.client = None
 
-        if self.api_key and self.api_key.strip() and self.api_key != "your_gemini_api_key_here":
-            try:
-                from google import genai
-                self.client = genai.Client(api_key=self.api_key.strip())
-            except Exception as e:
-                print(f"[GeminiLLM Init Warning] Failed to initialize google-genai client: {e}")
-                self.client = None
-        else:
-            print("[GeminiLLM Notice] GEMINI_API_KEY not found in environment/.env.")
+        # Fail fast with a clear error if GEMINI_API_KEY is missing. Never read or log the key.
+        if not self.api_key or not self.api_key.strip() or self.api_key.strip() == "your_gemini_api_key_here":
+            raise RuntimeError(
+                "CRITICAL: GEMINI_API_KEY is not set. "
+                "Please configure GEMINI_API_KEY in your Hugging Face Space secrets or environment variables."
+            )
+
+        try:
+            from google import genai  # type: ignore
+            self.client = genai.Client(api_key=self.api_key.strip())
+        except Exception as e:
+            raise RuntimeError(f"Failed to initialize google-genai client: {e}") from e
+
 
     def generate(
         self,
@@ -89,7 +94,7 @@ class GeminiLLM(BaseLLM):
                 "Gemini API client is not initialized. Please verify that GEMINI_API_KEY is properly set in your .env file."
             )
 
-        from google.genai import types
+        from google.genai import types  # type: ignore
 
         config = types.GenerateContentConfig(
             temperature=temperature,
@@ -164,6 +169,8 @@ class GeminiLLM(BaseLLM):
                     f"Error text: {error_msg}"
                 )
                 raise RuntimeError(f"Gemini API call failed after {attempt + 1} attempt(s): {error_msg}") from e
+
+        raise RuntimeError(f"Gemini API generation failed after {max_retries} attempt(s).")
 
 
 class MockLLM(BaseLLM):

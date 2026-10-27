@@ -1,0 +1,13 @@
+.env
+.env.*
+node_modules
+frontend/node_modules
+chroma_db
+__pycache__
+*/__pycache__
+*/*/__pycache__
+evaluation/*.csv
+.git
+.gitignore
+.venv
+venv

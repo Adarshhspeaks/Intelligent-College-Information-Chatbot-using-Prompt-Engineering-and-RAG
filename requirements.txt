@@ -8,5 +8,7 @@ python-dotenv
 google-genai
 pydantic
 pypdf
+pymupdf
 langgraph
+
 
