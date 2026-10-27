@@ -1,0 +1,11 @@
+requests
+beautifulsoup4
+chromadb
+sentence-transformers
+fastapi
+uvicorn
+python-dotenv
+google-genai
+pydantic
+pypdf
+

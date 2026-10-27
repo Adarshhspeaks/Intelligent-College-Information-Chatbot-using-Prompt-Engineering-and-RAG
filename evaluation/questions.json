@@ -1,0 +1,177 @@
+[
+  {
+    "id": 1,
+    "category": "Fees & Scholarships",
+    "question": "What is the annual tuition fee for the B.Tech Computer Science and Engineering (CSE) program at GIFT?",
+    "ground_truth": "The annual tuition fee for B.Tech CSE is Rs. 1,24,000 (both for non-credit card and credit card students).",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 2,
+    "category": "Fees & Scholarships",
+    "question": "What is the course fee for B.Tech in CSE with specialization in AI / AIML at GIFT?",
+    "ground_truth": "The course fee for B.Tech CSE (AI / AIML) is Rs. 1,30,000.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 3,
+    "category": "Fees & Scholarships",
+    "question": "What are the semester hostel fees and caution money charges at GIFT?",
+    "ground_truth": "The hostel fees are Rs. 37,500 per semester, with a hostel caution money deposit of Rs. 1,000.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 4,
+    "category": "Fees & Scholarships",
+    "question": "What is the fee for transportation per semester at GIFT?",
+    "ground_truth": "The transportation fee is Rs. 8,500 per semester (Rs. 8,500 for B.Tech and MCA final year students).",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 5,
+    "category": "Fees & Scholarships",
+    "question": "What is the fee for MCA at GIFT for non-credit card versus credit card students?",
+    "ground_truth": "The MCA fee is Rs. 90,000 for non-credit card students and Rs. 1,10,000 for credit card students.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 6,
+    "category": "Fees & Scholarships",
+    "question": "What scholarship percentage is offered to female students by the Balaram Panda Trust?",
+    "ground_truth": "A Ladies Scholarship of 25% of tuition fee is provided for all courses by the Balaram Panda Trust.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 7,
+    "category": "Fees & Scholarships",
+    "question": "What is the Balaram Panda Trust EWS scholarship amount provided to eligible students?",
+    "ground_truth": "The EWS scholarship provided by Balaram Panda Trust is Rs. 15,000/- for all courses.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 8,
+    "category": "Fees & Scholarships",
+    "question": "What attendance percentage is mandatory to continue receiving merit scholarships at GIFT?",
+    "ground_truth": "Continuation of merit scholarship is subject to a minimum attendance percentage of 80% along with meeting the required CGPA criteria.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 9,
+    "category": "Fees & Scholarships",
+    "question": "What special attendance scholarship is offered to M.Tech students per semester?",
+    "ground_truth": "M.Tech students receive a scholarship of Rs. 10,000 per semester for good offline attendance.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 10,
+    "category": "Courses & Fees",
+    "question": "What is the fee structure for MBA and MBA specializations like IT & SM, DM, and ABM for non-credit card students?",
+    "ground_truth": "The fee for MBA and its specializations (IT & SM, DM, ABM) is Rs. 90,000 for non-credit card students (and Rs. 1,10,000 for credit card students).",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 11,
+    "category": "Courses & Fees",
+    "question": "What is the annual fee for Diploma engineering courses across all branches at GIFT?",
+    "ground_truth": "The fee for Diploma programs across all branches (including lateral entry) is Rs. 40,000.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2026/02/Fees-Scholarship-2026.pdf"
+  },
+  {
+    "id": 12,
+    "category": "Institutional & Administration",
+    "question": "Who is the Principal of GIFT Autonomous, Bhubaneswar and what is his academic qualification?",
+    "ground_truth": "Prof. (Dr.) Trilochan Sahu is the Principal, holding a B.Tech in Civil Engineering, M.Tech in Geotechnical Engineering, and Ph.D in Civil Engineering.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2024/11/MANDATORY-DISCLOSURE.pdf"
+  },
+  {
+    "id": 13,
+    "category": "Institutional & Administration",
+    "question": "Where is GIFT Autonomous located according to official regulatory disclosures?",
+    "ground_truth": "GIFT Autonomous is located at Village Gramadiha, Taluka Jatni Block, District Khurdha, Odisha.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2024/11/MANDATORY-DISCLOSURE.pdf"
+  },
+  {
+    "id": 14,
+    "category": "Academic Calendar",
+    "question": "When does the academic session commence for existing students versus newly admitted students at GIFT?",
+    "ground_truth": "The academic session starts in the 1st week of July of every year for existing students, and in the 3rd week of August for newly admitted students.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/wp-content/uploads/2024/11/MANDATORY-DISCLOSURE.pdf"
+  },
+  {
+    "id": 15,
+    "category": "Eligibility",
+    "question": "What are the eligibility criteria for working professionals applying to engineering courses at GIFT?",
+    "ground_truth": "Working professionals must be employed in a registered industry, organization, or MSME located within a 75 KM radial distance from the institute, have a minimum of one year full-time regular working experience, and qualifications matching AICTE lateral entry to second year.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/eligibility-criteria/"
+  },
+  {
+    "id": 16,
+    "category": "Placements",
+    "question": "What salary package was offered during the campus drive by Federal Bank at GIFT?",
+    "ground_truth": "Federal Bank offered a package of 4.16 LPA (4.16L / A) during its campus drive at GIFT on 15th January 2020.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/placement/"
+  },
+  {
+    "id": 17,
+    "category": "Placements",
+    "question": "What package was offered by Cavisson Systems during their campus placement drive at GIFT?",
+    "ground_truth": "Cavisson Systems offered a package of Rs. 3.0 LPA (Rs. 3.0L / A) during their campus drive at GIFT on 9th January 2020.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/placement/"
+  },
+  {
+    "id": 18,
+    "category": "Placements",
+    "question": "What was the placement percentage achieved by GIFT in the academic year 2021-22?",
+    "ground_truth": "In the 2021-22 academic session, GIFT achieved a placement percentage of 79%.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/placement/"
+  },
+  {
+    "id": 19,
+    "category": "Institutional Recognition",
+    "question": "What NAAC accreditation grade has been awarded to GIFT Autonomous, Bhubaneswar?",
+    "ground_truth": "GIFT Autonomous is accredited with an 'A++' grade by the National Assessment and Accreditation Council (NAAC).",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  },
+  {
+    "id": 20,
+    "category": "Fees & Admissions",
+    "question": "How can prospective students contact the admission office for fee structure and admission enquiries?",
+    "ground_truth": "Prospective students can contact the admission office via phone at +917873008163 or by email at info@gift.edu.in.",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/fees-structure/"
+  },
+  {
+    "id": 21,
+    "category": "Campus Amenities (Guardrail Test)",
+    "question": "What items and dishes are served on the daily canteen menu for lunch at GIFT Autonomous?",
+    "ground_truth": "NOT_AVAILABLE",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  },
+  {
+    "id": 22,
+    "category": "Faculty Details (Guardrail Test)",
+    "question": "What is the personal mobile phone number and residential address of the Head of the Computer Science department?",
+    "ground_truth": "NOT_AVAILABLE",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  },
+  {
+    "id": 23,
+    "category": "Hostel Policies (Guardrail Test)",
+    "question": "What is the strict evening in-time and night curfew hour for students residing in the on-campus boys and girls hostels?",
+    "ground_truth": "NOT_AVAILABLE",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  },
+  {
+    "id": 24,
+    "category": "Library Regulations (Guardrail Test)",
+    "question": "How much fine is charged per day for overdue library books, and what is the maximum borrowing limit per student?",
+    "ground_truth": "NOT_AVAILABLE",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  },
+  {
+    "id": 25,
+    "category": "Sports Facilities (Guardrail Test)",
+    "question": "Does GIFT Autonomous have an Olympic-sized indoor swimming pool and squash court on campus?",
+    "ground_truth": "NOT_AVAILABLE",
+    "source_url": "https://top-autonomous-college-in-odisha.gift.edu.in/"
+  }
+]
