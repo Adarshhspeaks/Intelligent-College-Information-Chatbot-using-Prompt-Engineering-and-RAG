@@ -61,7 +61,7 @@ app.add_middleware(
 
 class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1, description="College query from user")
-    version: Optional[str] = Field("v3", description="Prompt version: 'v1', 'v2', or 'v3'")
+    version: Optional[str] = Field("v4", description="Prompt version: 'v1', 'v2', 'v3', or 'v4'")
 
 
 class SourceItem(BaseModel):
@@ -102,22 +102,28 @@ def health_check():
         "status": "healthy",
         "service": "college-rag-backend",
         "chroma_status": chroma_status,
-        "default_version": "v3",
+        "default_version": "v4",
     }
 
 
 @app.get("/versions", summary="Get prompt versions metadata")
 def get_prompt_versions():
     """
-    Returns human-readable descriptions of the 3 prompt engineering strategies.
+    Returns human-readable descriptions of the prompt engineering strategies.
     Used by the frontend to render badges and tooltips.
     """
     return [
         {
-            "id": "v1",
-            "name": "v1 Zero-Shot (No Context)",
-            "description": "Baseline LLM answering directly from internal training weights without RAG retrieval.",
-            "grounded": False,
+            "id": "v4",
+            "name": "v4 Agentic RAG (LangGraph)",
+            "description": "StateGraph multi-step agent: query classification & rewrite in one call, conditional retrieval grading, query reformulation retry, and fallback.",
+            "grounded": True,
+        },
+        {
+            "id": "v3",
+            "name": "v3 Grounded RAG (Strict Guardrails)",
+            "description": "Official college assistant persona. Answers ONLY from context, refuses off-topic, outputs URL source.",
+            "grounded": True,
         },
         {
             "id": "v2",
@@ -126,10 +132,10 @@ def get_prompt_versions():
             "grounded": True,
         },
         {
-            "id": "v3",
-            "name": "v3 Grounded RAG (Strict Guardrails)",
-            "description": "Official college assistant persona. Answers ONLY from context, refuses off-topic, outputs URL source.",
-            "grounded": True,
+            "id": "v1",
+            "name": "v1 Zero-Shot (No Context)",
+            "description": "Baseline LLM answering directly from internal training weights without RAG retrieval.",
+            "grounded": False,
         },
     ]
 
@@ -145,9 +151,9 @@ def chat_endpoint(payload: ChatRequest):
     if not q:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-    v = (payload.version or "v3").strip().lower()
-    if v not in {"v1", "v2", "v3"}:
-        v = "v3"
+    v = (payload.version or "v4").strip().lower()
+    if v not in {"v1", "v2", "v3", "v4"}:
+        v = "v4"
 
     try:
         result = answer(question=q, version=v)

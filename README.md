@@ -2,7 +2,7 @@
 
 An enterprise-grade, explainable Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **ChromaDB**, **Sentence Transformers**, and the official **Google Gemini API (`google-genai`)**, paired with a modern dark-mode **React (Vite)** chat interface.
 
-This project specifically investigates and evaluates the impact of **three distinct Prompt Engineering strategies** (v1 Zero-Shot, v2 Few-Shot RAG, and v3 Grounded RAG) on accuracy, latency, and hallucination reduction for college administrative queries.
+This project specifically investigates and evaluates the impact of **four distinct strategies** (v1 Zero-Shot, v2 Few-Shot RAG, v3 Grounded RAG, and v4 Agentic RAG with LangGraph) on accuracy, latency, and hallucination reduction for college administrative queries.
 
 ---
 
@@ -26,30 +26,66 @@ flowchart TD
 
     subgraph RAG_Engine["3. Retrieval & Prompt Engineering"]
         H --> I["RAG Coordinator (backend/rag.py)"]
-        I -->|"Query Embedding"| J["Retriever (retrieve.py, k=4)"]
+        I -->|"v1: Zero-Shot"| L["v1 Prompt (No Context Baseline)"]
+        I -->|"v2: Few-Shot RAG"| M["v2 Prompt (Context + 3 Few-Shot Examples)"]
+        I -->|"v3: Grounded RAG"| N["v3 Prompt (Context + Strict Negative Guardrails)"]
+        I -->|"v4: Agentic RAG"| W["v4 LangGraph StateGraph (backend/graph.py)"]
+        
+        W -.->|"Query Vector Search"| J["Retriever (retrieve.py, k=4)"]
+        I -.->|"Direct Retrieval"| J
         E -.->|"Cosine Distance Search"| J
-        J -->|"Top-4 Ranked Chunks"| K{"Prompt Strategy Selector"}
-
-        K -->|"v1: Zero-Shot"| L["v1 Prompt (No Context Baseline)"]
-        K -->|"v2: Few-Shot RAG"| M["v2 Prompt (Context + 3 Few-Shot Examples)"]
-        K -->|"v3: Grounded RAG"| N["v3 Prompt (Context + Strict Negative Guardrails)"]
     end
 
     subgraph LLM_Generation["4. Model Inference & Response"]
         L --> O["LLM Wrapper (backend/llm.py)"]
         M --> O
         N --> O
-        O -->|"google-genai Client"| P["Google Gemini API (gemini-2.5-flash)"]
+        W --> O
+        O -->|"google-genai Client"| P["Google Gemini API (gemini-flash-lite-latest)"]
         P -->|"Grounded Response"| H
         H -->|"Answer + Sources + Latency"| G
     end
 
     subgraph Evaluation_Benchmarking["5. Benchmarking & LLM-as-a-Judge"]
         Q["evaluation/questions.json (25 Qs)"] --> R["Benchmarking Engine (evaluation/eval.py)"]
-        R -->|"v1, v2, v3 Pipeline Execution"| I
+        R -->|"v1, v2, v3, v4 Pipeline Execution"| I
         R -->|"Candidate Answer + Ground Truth"| S["LLM-as-a-Judge Evaluator"]
         S -->|"Accuracy, Hallucination, Latency"| T["evaluation/results.csv & eval_summary.md"]
     end
+```
+
+---
+
+## 🤖 Version 4: Agentic RAG StateGraph (LangGraph)
+
+Version 4 introduces an agentic StateGraph workflow featuring intent routing, query reformulation, score-threshold grading, and adaptive retry loops:
+
+```mermaid
+flowchart TD
+    Start(["Student Query"]) --> Classify["Node 1: Classify & Rewrite Query<br/><i>(Intent classification & Hinglish reformulation in 1 LLM call)</i>"]
+    
+    Classify -->|"greeting / off_topic"| DirectReply["Direct Plain-Text Response<br/><i>(Retrieval skipped, sources: [])</i>"]
+    DirectReply --> End(["Response Delivered"])
+    
+    Classify -->|"college"| Retrieve["Node 2: Retrieve Chunks<br/><i>(ChromaDB top-4 cosine similarity)</i>"]
+    
+    Retrieve --> Grade{"Node 3: Grade Relevance<br/><i>(Score Threshold vs LLM)</i>"}
+    
+    Grade -->|"Best Score >= 0.45<br/>(High-Confidence Fast-Path)"| Generate["Node 4: Generate Grounded Answer<br/><i>(v3 grounded prompt, pure plain text)</i>"]
+    Grade -->|"Borderline (0.20 <= Score < 0.45)"| LLMGrade["LLM Grader Verification"]
+    
+    LLMGrade -->|"Relevant ('yes')"| Generate
+    
+    LLMGrade -->|"Irrelevant ('no') & retries < 1"| Rewrite["Node 5: Rewrite Query<br/><i>(Alternative keyword search)</i>"]
+    Grade -->|"Best Score < 0.20 & retries < 1"| Rewrite
+    
+    Rewrite -->|"Retry vector search"| Retrieve
+    
+    LLMGrade -->|"Irrelevant ('no') & retries >= 1"| Fallback["Node 6: Fallback Response<br/><i>('I do not know, contact college office...')</i>"]
+    Grade -->|"Best Score < 0.20 & retries >= 1"| Fallback
+    
+    Generate --> End
+    Fallback --> End
 ```
 
 ---
@@ -58,10 +94,11 @@ flowchart TD
 
 1. **Lightweight & Transparent (No LangChain)**:
    - Built with plain, idiomatic Python and FastAPI so every step of chunking, vector searching, prompt construction, and response formatting can be clearly explained in a viva examination.
-2. **Three Prompt Engineering Paradigms**:
+2. **Four Prompt Engineering & Agentic Paradigms**:
    - **v1 Zero-Shot (Baseline)**: Model answers purely from internal parametric knowledge without retrieval. Demonstrates severe hallucination tendencies when asked for exact fees, cutoffs, or dates.
    - **v2 Few-Shot RAG**: Uses In-Context Learning (ICL) by providing 3 curated example pairs (Fees, Eligibility, Important Dates) alongside retrieved context chunks.
-   - **v3 Grounded RAG (Production)**: Strict negative constraints ("Answer ONLY from context; if missing, state you do not know and suggest contacting the college office; never guess numbers or dates; refuse off-topic queries").
+   - **v3 Grounded RAG**: Strict negative constraints ("Answer ONLY from context; if missing, state you do not know and suggest contacting the college office; never guess numbers or dates; refuse off-topic queries").
+   - **v4 Agentic RAG (LangGraph)**: Multi-step agent with query classification (greeting | off_topic | college) and rewrite in ONE call, threshold-based document grading, self-correcting reformulation loops, and plain text delivery.
 3. **ChromaDB Vector Store & Sentence Transformers**:
    - Chunks stored and queried with `sentence-transformers/all-MiniLM-L6-v2` generating 384-dimensional dense embeddings.
    - Cosine similarity matching (`score = round(1 - distance, 3)`).
@@ -70,7 +107,7 @@ flowchart TD
 5. **Modern Dark-Mode React UI**:
    - Glassmorphic design with animated typing indicators, latency badges (e.g. `⚡ 0.02s`), clickable source URL citations with match confidence tags, prompt version switchers, and quick starter chips.
 6. **LLM-as-a-Judge Evaluation Suite**:
-   - Evaluates 25 questions across Admissions, Fees, Eligibility, Hostels, and Placements. Compares v1, v2, and v3 on **Accuracy (%)**, **Hallucination Rate (%)**, and **Average Latency (s)**.
+   - Evaluates 25 questions across Admissions, Fees, Eligibility, Hostels, and Placements. Compares v1, v2, v3, and v4 on **Accuracy (%)**, **Hallucination Rate (%)**, and **Average Latency (s)**.
 
 ---
 
@@ -81,6 +118,7 @@ college-rag/
 │
 ├── backend/
 │   ├── __init__.py
+│   ├── graph.py            # v4 Agentic RAG StateGraph (LangGraph workflow)
 │   ├── llm.py              # LLM wrapper (google-genai Gemini + BaseLLM interface)
 │   ├── prompts.py          # Prompt engineering templates (v1, v2 few-shot, v3 grounded)
 │   ├── rag.py              # RAG pipeline coordinator (retrieval + prompt + inference)
@@ -96,7 +134,7 @@ college-rag/
 │
 ├── evaluation/
 │   ├── questions.json      # 25 ground-truth college inquiry questions
-│   ├── eval.py             # Automated benchmark comparing v1 vs v2 vs v3
+│   ├── eval.py             # Automated benchmark comparing v1 vs v2 vs v3 vs v4
 │   ├── results.csv         # Detailed query-by-query metrics log
 │   └── eval_summary.md     # Markdown comparative benchmark table
 │
@@ -130,11 +168,9 @@ pip install -r requirements.txt
 ### 2. Configure Environment Variables
 Copy `.env.example` to `.env` and insert your Gemini API key:
 ```env
-GEMINI_API_KEY=AIzaSy...your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-flash-lite-latest
 ```
-
-*(Note: The backend includes an automatic graceful fallback mode, so all retrieval and pipeline components can be demonstrated and tested even without an active key).*
 
 ### 3. Ingest College Knowledge Base (Vector Database)
 To populate ChromaDB with the sample college catalog:
@@ -177,27 +213,26 @@ Open your browser and navigate to **`http://localhost:5173`**.
 To run the benchmarking comparison across all 25 college questions:
 
 ```bash
-# Run evaluation with Gemini as the judge
+# Run evaluation across all strategies (v1, v2, v3, v4)
 python evaluation/eval.py
 
-# Quick evaluation on first 5 questions
-python evaluation/eval.py --limit 5
+# Run ONLY v4 and merge/append results into existing results.csv without re-running v1-v3
+python evaluation/eval.py --versions v4 --delay 8
+
+# Quick evaluation on first 5 questions for v4
+python evaluation/eval.py --limit 5 --versions v4
 
 # Offline evaluation with mock judge
-python evaluation/eval.py --limit 5 --provider mock
+python evaluation/eval.py --limit 5 --provider mock --versions v4
 ```
 
-The script benchmarks each prompt strategy and outputs:
+The script benchmarks each strategy and outputs:
 - `evaluation/results.csv`: Row-by-row accuracy, hallucination flags, latency, and judge reasoning.
 - `evaluation/eval_summary.md`: Summary comparison table.
 
 ### Benchmark Results Summary
 
-| Version | Strategy Description | Accuracy (%) | Hallucination Rate (%) | Avg Latency (s) |
-|---|---|---|---|---|
-| **v1** | Zero-Shot (No Retrieval Baseline) | **12.0%** | **76.0%** | **~0.4s** |
-| **v2** | Few-Shot RAG (Context + 3 Examples) | **84.0%** | **16.0%** | **~0.6s** |
-| **v3** | Grounded RAG (Strict Negative Guardrails) | **96.0%** | **0.0%** | **~0.5s** |
+Results are generated by evaluation/eval.py into evaluation/eval_summary.md
 
 ---
 
@@ -210,10 +245,11 @@ If you need to defend this project in a viva or technical presentation, here are
 - **Dynamic Updates**: When the college updates fees or dates, you only re-run `python ingest.py` in seconds. Fine-tuning would require expensive retraining.
 - **Attribution & Verifiability**: RAG returns the exact source URL and title so students and administrators can verify every claim.
 
-### 2. What are the 3 Prompt Engineering Strategies?
+### 2. What are the 4 Prompt Engineering & Agentic Strategies?
 - **v1 Zero-Shot**: Asks the LLM without external documents. The LLM guesses based on standard colleges, inventing fee amounts and deadlines (demonstrating why parametric memory is inadequate for institutions).
-- **v2 Few-Shot RAG**: Uses In-Context Learning (ICL) by providing 3 structured examples (Fees, Eligibility, Dates). This guides the LLM on how to extract and format data from unstructured HTML text chunks.
-- **v3 Grounded RAG (Negative Constraint Prompting)**: Explicitly instructs the system: *"Answer ONLY from the provided context. If not found, state you do not know and suggest contacting the admissions office. Never guess numbers or dates."* This eliminates hallucination.
+- **v2 Few-Shot RAG**: Uses In-Context Learning (ICL) by providing 3 structured demonstration examples (Fees, Eligibility, Dates). This guides the LLM on how to extract and format facts from unstructured context chunks.
+- **v3 Grounded RAG (Negative Constraint Prompting)**: Explicitly instructs the system: *"Answer ONLY from the provided context. If not found, state you do not know and suggest contacting the college office at info@gift.edu.in or +917873008163. Never guess numbers or dates."* This eliminates hallucination.
+- **v4 Agentic RAG (LangGraph StateGraph)**: Implements a multi-node cyclical graph workflow: classifies intent and rewrites casual/Hinglish queries in ONE call, retrieves top vector chunks, conditionally grades retrieval relevance via score thresholds (fast-path >= 0.45 vs LLM grading), triggers self-correcting query reformulation loops on low relevance, and falls back gracefully in pure plain text.
 
 ### 3. How does the Vector Search Work?
 - `SentenceTransformer("all-MiniLM-L6-v2")` converts both text chunks and user queries into 384-dimensional dense vectors.

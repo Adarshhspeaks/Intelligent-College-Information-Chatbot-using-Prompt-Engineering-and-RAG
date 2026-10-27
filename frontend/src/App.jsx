@@ -27,6 +27,12 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 const VERSION_DETAILS = {
+  v4: {
+    name: "v4 Agentic RAG",
+    tag: "LangGraph StateGraph",
+    tagClass: "tag-v4",
+    description: "Multi-step agent: query classification & rewrite, score threshold grading, reformulation retry, and fallback."
+  },
   v3: {
     name: "v3 Grounded RAG",
     tag: "Strict Anti-Hallucination",
@@ -50,7 +56,7 @@ const VERSION_DETAILS = {
 export default function App() {
   const [messages, setMessages] = useState([]);
   const [inputQuery, setInputQuery] = useState('');
-  const [selectedVersion, setSelectedVersion] = useState('v3');
+  const [selectedVersion, setSelectedVersion] = useState('v4');
   const [isLoading, setIsLoading] = useState(false);
   const [backendOnline, setBackendOnline] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -201,6 +207,7 @@ export default function App() {
               value={selectedVersion}
               onChange={(e) => setSelectedVersion(e.target.value)}
             >
+              <option value="v4">v4 Agentic RAG (LangGraph)</option>
               <option value="v3">v3 Grounded RAG (Strict Guardrails)</option>
               <option value="v2">v2 Few-Shot RAG (Context + 3 Examples)</option>
               <option value="v1">v1 Zero-Shot (No Context Baseline)</option>

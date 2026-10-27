@@ -139,8 +139,17 @@ def answer(
     """
     start_time = time.perf_counter()
     v_norm = version.lower().strip()
-    if v_norm not in {"v1", "v2", "v3"}:
+    if v_norm not in {"v1", "v2", "v3", "v4"}:
         v_norm = "v3"
+
+    # Version 4: Agentic RAG (LangGraph StateGraph Workflow)
+    if v_norm == "v4":
+        from backend.graph import run_graph
+        return run_graph(
+            question=question,
+            provider=provider,
+            llm_instance=llm_instance,
+        )
 
     # Step 0: Handle greetings/small talk in v3 before retrieval (brief reply, no sources)
     if v_norm == "v3":

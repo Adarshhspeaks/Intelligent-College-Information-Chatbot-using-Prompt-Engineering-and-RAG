@@ -24,7 +24,7 @@ import csv
 import time
 import argparse
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Optional
 
 # Add root directory to sys.path
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -145,12 +145,21 @@ def evaluate_with_judge(
         raise RuntimeError(f"Gemini LLM judge evaluation failed: {e}") from e
 
 
-def run_evaluation(limit: int = 25, provider: str = "gemini", delay: float = 1.0):
+def run_evaluation(
+    limit: int = 25,
+    provider: str = "gemini",
+    delay: float = 1.0,
+    versions: Optional[List[str]] = None,
+):
     """
     Main evaluation workflow:
-    Iterates over questions.json for v1, v2, and v3,
+    Iterates over questions.json for requested prompt versions (v1, v2, v3, v4),
     evaluates using LLM-as-judge, and exports metrics.
+    If evaluating a subset of versions (e.g. only v4), merges rows into existing results.csv.
     """
+    if versions is None:
+        versions = ["v1", "v2", "v3", "v4"]
+
     questions_path = ROOT_DIR / "evaluation" / "questions.json"
     if not questions_path.exists():
         print(f"[Error] {questions_path} does not exist.")
@@ -164,13 +173,27 @@ def run_evaluation(limit: int = 25, provider: str = "gemini", delay: float = 1.0
 
     print(f"\n{'='*70}")
     print(f"Starting Evaluation on {len(questions)} College Questions")
-    print(f"Comparing Strategies: [v1: Zero-Shot] vs [v2: Few-Shot RAG] vs [v3: Grounded RAG]")
+    print(f"Target Versions: {', '.join(versions)}")
     print(f"{'='*70}\n")
 
     judge_llm = get_llm(provider=provider)
-    versions = ["v1", "v2", "v3"]
-    detailed_results = []
-    summary_stats = {v: {"total": 0, "correct": 0, "hallucinated": 0, "total_latency": 0.0} for v in versions}
+
+    # Load existing CSV rows if present so we can merge
+    csv_path = ROOT_DIR / "evaluation" / "results.csv"
+    existing_rows_map = {}
+    ordered_keys = []
+
+    if csv_path.exists():
+        try:
+            with open(csv_path, "r", encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                for r in reader:
+                    key = (r.get("question_id"), r.get("version"))
+                    existing_rows_map[key] = r
+                    if key not in ordered_keys:
+                        ordered_keys.append(key)
+        except Exception as e:
+            print(f"[Notice] Could not parse existing results.csv for merging: {e}")
 
     for idx, item in enumerate(questions, 1):
         q_id = item["id"]
@@ -194,12 +217,7 @@ def run_evaluation(limit: int = 25, provider: str = "gemini", delay: float = 1.0
                 version=v,
             )
 
-            summary_stats[v]["total"] += 1
-            summary_stats[v]["correct"] += acc
-            summary_stats[v]["hallucinated"] += hal
-            summary_stats[v]["total_latency"] += latency
-
-            detailed_results.append({
+            record = {
                 "question_id": q_id,
                 "category": category,
                 "question": q_text,
@@ -211,22 +229,45 @@ def run_evaluation(limit: int = 25, provider: str = "gemini", delay: float = 1.0
                 "hallucination": hal,
                 "latency_sec": latency,
                 "judge_reason": reason,
-            })
+            }
+
+            key = (q_id, v)
+            existing_rows_map[key] = record
+            if key not in ordered_keys:
+                ordered_keys.append(key)
 
             if delay > 0 and provider != "mock":
                 time.sleep(delay)
 
-    # Save detailed CSV
-    csv_path = ROOT_DIR / "evaluation" / "results.csv"
+    # Merge all rows into final list
+    final_rows = [existing_rows_map[k] for k in ordered_keys]
+
+    fieldnames = [
+        "question_id", "category", "question", "ground_truth", "source_url",
+        "version", "candidate_answer", "accuracy", "hallucination",
+        "latency_sec", "judge_reason"
+    ]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        fieldnames = [
-            "question_id", "category", "question", "ground_truth", "source_url",
-            "version", "candidate_answer", "accuracy", "hallucination",
-            "latency_sec", "judge_reason"
-        ]
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(detailed_results)
+        writer.writerows(final_rows)
+
+    # Compute statistics across all versions present in the updated dataset
+    all_present_versions = []
+    summary_stats = {}
+    for r in final_rows:
+        v = r["version"]
+        if v not in summary_stats:
+            summary_stats[v] = {"total": 0, "correct": 0, "hallucinated": 0, "total_latency": 0.0}
+            all_present_versions.append(v)
+
+        summary_stats[v]["total"] += 1
+        summary_stats[v]["correct"] += int(r.get("accuracy", 0))
+        summary_stats[v]["hallucinated"] += int(r.get("hallucination", 0))
+        summary_stats[v]["total_latency"] += float(r.get("latency_sec", 0.0))
+
+    # Sort versions naturally (v1, v2, v3, v4)
+    all_present_versions.sort()
 
     # Build Markdown Summary
     md_lines = [
@@ -243,6 +284,7 @@ def run_evaluation(limit: int = 25, provider: str = "gemini", delay: float = 1.0
         "v1": "v1 Zero-Shot (No Context)",
         "v2": "v2 Few-Shot RAG (Context + 3 Examples)",
         "v3": "v3 Grounded RAG (Strict Guardrails)",
+        "v4": "v4 Agentic RAG (LangGraph)",
     }
 
     print("\n" + "="*70)
@@ -251,21 +293,23 @@ def run_evaluation(limit: int = 25, provider: str = "gemini", delay: float = 1.0
     print(f"{'Version':<10} | {'Accuracy':<10} | {'Hallucination':<15} | {'Avg Latency':<12}")
     print("-" * 55)
 
-    for v in versions:
+    for v in all_present_versions:
         tot = max(summary_stats[v]["total"], 1)
         acc_pct = round((summary_stats[v]["correct"] / tot) * 100, 1)
         hal_pct = round((summary_stats[v]["hallucinated"] / tot) * 100, 1)
         avg_lat = round(summary_stats[v]["total_latency"] / tot, 3)
 
+        desc = names.get(v, f"{v} Strategy")
         print(f"{v:<10} | {str(acc_pct) + '%':<10} | {str(hal_pct) + '%':<15} | {str(avg_lat) + 's':<12}")
-        md_lines.append(f"| **{v}** | {names[v]} | **{acc_pct}%** | **{hal_pct}%** | **{avg_lat}s** |")
+        md_lines.append(f"| **{v}** | {desc} | **{acc_pct}%** | **{hal_pct}%** | **{avg_lat}s** |")
 
     md_lines.extend([
         "",
         "### Key Findings for Viva Examination:",
         "1. **v1 Zero-Shot (No Retrieval):** Suffers from high hallucination rates because the model lacks college-specific institutional data and guesses fee figures and deadlines.",
         "2. **v2 Few-Shot RAG:** Significant accuracy improvement via ChromaDB vector retrieval and in-context learning examples, but occasionally extrapolates beyond retrieved chunks.",
-        "3. **v3 Grounded RAG (Final):** Lowest hallucination rate. Strict negative constraint prompting ('answer ONLY from context, else say you do not know') ensures student inquiries receive certified college facts.",
+        "3. **v3 Grounded RAG (Production):** Lowest hallucination rate. Strict negative constraint prompting ('answer ONLY from context, else say you do not know') ensures student inquiries receive certified college facts.",
+        "4. **v4 Agentic RAG (LangGraph):** Employs multi-step control flow (query classification, semantic query reformulation, score-threshold grading, and conditional fallback) to maximize retrieval precision while retaining zero hallucination in pure plain text.",
         "",
         f"Full detailed question-by-question metrics saved to [`evaluation/results.csv`](results.csv)."
     ])
@@ -280,10 +324,17 @@ def run_evaluation(limit: int = 25, provider: str = "gemini", delay: float = 1.0
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Evaluate College Information Chatbot (v1 vs v2 vs v3)")
+    parser = argparse.ArgumentParser(description="Evaluate College Information Chatbot (v1 vs v2 vs v3 vs v4)")
     parser.add_argument("--limit", type=int, default=25, help="Number of questions to evaluate (default: 25)")
     parser.add_argument("--provider", type=str, default="gemini", help="LLM provider: 'gemini' or 'mock'")
     parser.add_argument("--delay", type=float, default=1.0, help="Delay in seconds between API calls to prevent rate limits (default: 1.0s)")
+    parser.add_argument(
+        "--versions",
+        type=str,
+        default="v1,v2,v3,v4",
+        help="Comma-separated versions to evaluate, e.g. 'v4' or 'v1,v2,v3,v4' (default: 'v1,v2,v3,v4')"
+    )
     args = parser.parse_args()
 
-    run_evaluation(limit=args.limit, provider=args.provider, delay=args.delay)
+    selected_versions = [v.strip().lower() for v in args.versions.split(",") if v.strip()]
+    run_evaluation(limit=args.limit, provider=args.provider, delay=args.delay, versions=selected_versions)

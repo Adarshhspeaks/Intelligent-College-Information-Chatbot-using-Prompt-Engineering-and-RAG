@@ -53,6 +53,17 @@ V3_SYSTEM_PROMPT = (
     "Output a short answer followed by a 'Source:' line with the URL."
 )
 
+# Version 4 System Prompt (Agentic RAG - Plain text, grounded)
+V4_SYSTEM_PROMPT = (
+    "You are the official info assistant for GIFT Autonomous, Bhubaneswar. "
+    "Answer ONLY from the provided context. "
+    "If the answer is not found in the context, say you do not know and suggest contacting the college office at info@gift.edu.in or +917873008163. "
+    "Never guess numbers or dates. "
+    "Refuse off-topic questions. "
+    "Provide your answer in pure PLAIN TEXT only without markdown formatting (no bold **, no headers #, no bullet stars *). "
+    "Output a short plain text answer followed by 'Source: <URL>'."
+)
+
 # ==============================================================================
 # 2. Few-Shot Demonstration Pairs (for v2) - Built ONLY from Ingested Chunks
 # ==============================================================================
@@ -153,9 +164,9 @@ def build_prompt(
             f"Answer:"
         )
 
-    elif version == "v3":
-        # Version 3: Grounded RAG (Strict instructions & guardrails)
-        system_instruction = V3_SYSTEM_PROMPT
+    elif version in {"v3", "v4"}:
+        # Version 3 & 4: Grounded RAG (Strict instructions & guardrails)
+        system_instruction = V4_SYSTEM_PROMPT if version == "v4" else V3_SYSTEM_PROMPT
         user_prompt = (
             f"College Context:\n{context_text}\n\n"
             f"User Question: {question.strip()}\n\n"
@@ -163,6 +174,6 @@ def build_prompt(
         )
 
     else:
-        raise ValueError(f"Unknown prompt version: '{version}'. Must be 'v1', 'v2', or 'v3'.")
+        raise ValueError(f"Unknown prompt version: '{version}'. Must be 'v1', 'v2', 'v3', or 'v4'.")
 
     return system_instruction, user_prompt
