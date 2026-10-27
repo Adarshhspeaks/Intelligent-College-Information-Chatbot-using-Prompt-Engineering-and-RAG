@@ -371,13 +371,16 @@ def chunk_text(text: str, chunk_words: int = CHUNK_WORDS, overlap_words: int = O
             units.append(line)
             continue
 
-        # Split line into sentences without breaking inside sentences or common abbreviations
-        sentences = re.split(
-            r"(?<!\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|vs|e\.g|i\.e|etc|Rs|Ph|No|Vol)\.)(?<=[.!?])\s+(?=[A-Z0-9])",
-            line,
-        )
-        for s in sentences:
-            s_clean = s.strip()
+        # Protect known abbreviations by temporarily substituting periods
+        protected_line = line
+        for abbr in ["Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Sr.", "Jr.", "vs.", "e.g.", "i.e.", "etc.", "Rs.", "Ph.D.", "No.", "Vol."]:
+            if abbr in protected_line:
+                protected_line = protected_line.replace(abbr, abbr.replace(".", "@DOT@"))
+
+        # Split on sentence boundaries (fixed-width 1-char lookbehind is 100% compliant with Python 3.11)
+        raw_sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", protected_line)
+        for s in raw_sentences:
+            s_clean = s.replace("@DOT@", ".").strip()
             if s_clean:
                 units.append(s_clean)
 
