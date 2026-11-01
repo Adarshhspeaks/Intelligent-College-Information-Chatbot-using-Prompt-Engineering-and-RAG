@@ -1,12 +1,48 @@
 # Intelligent College Information Chatbot Using Prompt Engineering and RAG
 
-Presentation: docs/College_Chatbot_RAG.pptx
+> **Presentation:** [`docs/College_Chatbot_RAG.pptx`](docs/College_Chatbot_RAG.pptx) &nbsp;|&nbsp; [🌐 View Online (Office Viewer)](https://view.officeapps.live.com/op/view.aspx?src=https://raw.githubusercontent.com/Adarshhspeaks/Intelligent-College-Information-Chatbot-using-Prompt-Engineering-and-RAG/main/docs/College_Chatbot_RAG.pptx)
 
 An enterprise-grade, explainable Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **ChromaDB**, **ONNX Runtime (`all-MiniLM-L6-v2`)**, and the official **Google Gemini API (`google-genai`)**, paired with a modern dark-mode **React (Vite)** chat interface.
 
-
-
 This project specifically investigates and evaluates the impact of **four distinct strategies** (v1 Zero-Shot, v2 Few-Shot RAG, v3 Grounded RAG, and v4 Agentic RAG with LangGraph) on accuracy, latency, and hallucination reduction for college administrative queries.
+
+---
+
+## 📽️ Project Presentation
+
+<p align="center">
+  <img src="docs/slides/slide_01.png" alt="Project Presentation - Cover Slide" width="850" />
+</p>
+
+<details open>
+<summary><b>▶️ Click to expand/collapse all 12 presentation slides</b></summary>
+<br/>
+
+| Slide 01: Title | Slide 02: Overview |
+| :---: | :---: |
+| ![Slide 01](docs/slides/slide_01.png) | ![Slide 02](docs/slides/slide_02.png) |
+
+| Slide 03: Architecture | Slide 04: Data & Ingestion |
+| :---: | :---: |
+| ![Slide 03](docs/slides/slide_03.png) | ![Slide 04](docs/slides/slide_04.png) |
+
+| Slide 05: Tech Stack | Slide 06: Prompt Engineering |
+| :---: | :---: |
+| ![Slide 05](docs/slides/slide_05.png) | ![Slide 06](docs/slides/slide_06.png) |
+
+| Slide 07: Agentic RAG | Slide 08: Evaluation Method |
+| :---: | :---: |
+| ![Slide 07](docs/slides/slide_07.png) | ![Slide 08](docs/slides/slide_08.png) |
+
+| Slide 09: Evaluation Benchmarks | Slide 10: Analysis |
+| :---: | :---: |
+| ![Slide 09](docs/slides/slide_09.png) | ![Slide 10](docs/slides/slide_10.png) |
+
+| Slide 11: Product / UI Demo | Slide 12: Conclusion & Future Scope |
+| :---: | :---: |
+| ![Slide 11](docs/slides/slide_11.png) | ![Slide 12](docs/slides/slide_12.png) |
+
+</details>
 
 ---
 
