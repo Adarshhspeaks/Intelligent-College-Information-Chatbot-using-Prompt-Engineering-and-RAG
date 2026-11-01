@@ -1,5 +1,7 @@
 # Intelligent College Information Chatbot Using Prompt Engineering and RAG
 
+Presentation: docs/College_Chatbot_RAG.pptx
+
 An enterprise-grade, explainable Retrieval-Augmented Generation (RAG) system built with **FastAPI**, **ChromaDB**, **ONNX Runtime (`all-MiniLM-L6-v2`)**, and the official **Google Gemini API (`google-genai`)**, paired with a modern dark-mode **React (Vite)** chat interface.
 
 

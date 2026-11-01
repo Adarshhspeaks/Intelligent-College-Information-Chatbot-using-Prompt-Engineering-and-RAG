@@ -11,3 +11,4 @@ evaluation/*.csv
 .gitignore
 .venv
 venv
+docs
