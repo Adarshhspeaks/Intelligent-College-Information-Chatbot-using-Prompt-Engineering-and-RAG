@@ -36,6 +36,11 @@ _RETRIEVER_FUNC = None
 _CACHED_LLM_INSTANCES: Dict[str, BaseLLM] = {}
 _IS_INITIALIZED = False
 
+# In-memory TTL/LRU cache for repeated FAQ queries (saves Gemini quota & cuts latency)
+_RESPONSE_CACHE: Dict[tuple, tuple] = {}
+_CACHE_TTL_SECONDS = 600  # 10 minutes
+_CACHE_MAX_SIZE = 128
+
 
 def init_rag_pipeline(provider: str = "gemini"):
     """
@@ -152,15 +157,34 @@ def answer(
     if v_norm not in {"v1", "v2", "v3", "v4"}:
         v_norm = "v3"
 
+    # Check TTL cache when using default singleton LLM
+    cache_key = None
+    if llm_instance is None:
+        norm_q = " ".join(question.lower().split())
+        cache_key = (v_norm, provider.lower().strip(), norm_q)
+        cached = _RESPONSE_CACHE.get(cache_key)
+        if cached is not None:
+            cached_ts, cached_res = cached
+            if time.time() - cached_ts < _CACHE_TTL_SECONDS:
+                hit = dict(cached_res)
+                hit["latency"] = round(time.perf_counter() - start_time, 3)
+                return hit
+            _RESPONSE_CACHE.pop(cache_key, None)
+
     # Version 4: Agentic RAG (LangGraph StateGraph Workflow)
     if v_norm == "v4":
         from backend.graph import run_graph
         llm = _get_cached_llm(provider=provider, llm_instance=llm_instance)
-        return run_graph(
+        res = run_graph(
             question=question,
             provider=provider,
             llm_instance=llm,
         )
+        if cache_key is not None and res.get("answer"):
+            if len(_RESPONSE_CACHE) >= _CACHE_MAX_SIZE:
+                _RESPONSE_CACHE.pop(next(iter(_RESPONSE_CACHE)))
+            _RESPONSE_CACHE[cache_key] = (time.time(), dict(res))
+        return res
 
     # Step 0: Handle greetings/small talk in v3 before retrieval (brief reply, no sources)
     if v_norm == "v3":
@@ -254,13 +278,18 @@ def answer(
         else:
             raw_answer = clean_text
 
-    return {
+    result = {
         "answer": raw_answer,
         "sources": sources,
         "latency": latency,
         "version": v_norm,
         "question": question,
     }
+    if cache_key is not None and result["answer"]:
+        if len(_RESPONSE_CACHE) >= _CACHE_MAX_SIZE:
+            _RESPONSE_CACHE.pop(next(iter(_RESPONSE_CACHE)))
+        _RESPONSE_CACHE[cache_key] = (time.time(), dict(result))
+    return result
 
 
 if __name__ == "__main__":

@@ -302,12 +302,16 @@ def retrieve_node(state: GraphState) -> GraphState:
     orig_q = (state.get("question") or "").strip()
     rewritten_q = (state.get("rewritten_query") or "").strip()
 
-    # Search with BOTH the original question and the rewritten query
-    chunks_orig = get_retrieved_chunks(orig_q, k=8) if orig_q else []
-
-    if rewritten_q and rewritten_q.lower() != orig_q.lower():
-        chunks_rewritten = get_retrieved_chunks(rewritten_q, k=8)
+    # Search with BOTH the original question and the rewritten query (in parallel when distinct)
+    if orig_q and rewritten_q and rewritten_q.lower() != orig_q.lower():
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_orig = pool.submit(get_retrieved_chunks, orig_q, 8)
+            f_rewritten = pool.submit(get_retrieved_chunks, rewritten_q, 8)
+            chunks_orig = f_orig.result()
+            chunks_rewritten = f_rewritten.result()
     else:
+        chunks_orig = get_retrieved_chunks(orig_q, k=8) if orig_q else []
         chunks_rewritten = []
 
     # Merge the chunks, deduplicate, and keep the top 8 by score
