@@ -46,7 +46,7 @@ const VERSION_DETAILS = {
     code: "v2",
     name: "Few-Shot RAG",
     tagline: "Context + Demonstrations",
-    description: "Retrieves top 4 vector chunks and applies in-context learning demonstration pairs to extract exact figures."
+    description: "Retrieves top 8 vector chunks and applies in-context learning demonstration pairs to extract exact figures."
   },
   v1: {
     code: "v1",
@@ -368,6 +368,9 @@ export default function App() {
         sources: data.sources || [],
         latency: data.latency,
         version: data.version || selectedVersion,
+        llmCalls: data.llm_calls,
+        retries: data.retries,
+        topScore: data.top_score,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 
@@ -836,6 +839,17 @@ export default function App() {
                             )}
                             <span className="meta-dot">•</span>
                             <span className="meta-version">[ {msg.version?.toUpperCase() || 'V4'} ]</span>
+                            {msg.version === 'v4' && typeof msg.llmCalls === 'number' && (
+                              <>
+                                <span className="meta-dot">•</span>
+                                <span
+                                  className="meta-version"
+                                  title={typeof msg.topScore === 'number' ? `Top similarity score: ${msg.topScore}` : undefined}
+                                >
+                                  [ LLM: {msg.llmCalls} • Retries: {msg.retries ?? 0} ]
+                                </span>
+                              </>
+                            )}
                           </div>
 
                           <button

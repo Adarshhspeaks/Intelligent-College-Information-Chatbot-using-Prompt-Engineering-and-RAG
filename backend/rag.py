@@ -123,6 +123,15 @@ def check_small_talk(text: str) -> Optional[str]:
     return None
 
 
+def _get_cached_llm(provider: str = "gemini", llm_instance: Optional[BaseLLM] = None) -> BaseLLM:
+    """Return provided LLM instance or reuse the pre-warmed singleton for `provider`."""
+    if llm_instance is not None:
+        return llm_instance
+    if provider not in _CACHED_LLM_INSTANCES:
+        _CACHED_LLM_INSTANCES[provider] = get_llm(provider=provider)
+    return _CACHED_LLM_INSTANCES[provider]
+
+
 def answer(
     question: str,
     version: str = "v3",
@@ -146,10 +155,11 @@ def answer(
     # Version 4: Agentic RAG (LangGraph StateGraph Workflow)
     if v_norm == "v4":
         from backend.graph import run_graph
+        llm = _get_cached_llm(provider=provider, llm_instance=llm_instance)
         return run_graph(
             question=question,
             provider=provider,
-            llm_instance=llm_instance,
+            llm_instance=llm,
         )
 
     # Step 0: Handle greetings/small talk in v3 before retrieval (brief reply, no sources)
@@ -190,12 +200,7 @@ def answer(
 
     # Step 3: LLM Generation (reuse pre-warmed singleton instance)
     t_llm_start = time.perf_counter()
-    if llm_instance:
-        llm = llm_instance
-    else:
-        if provider not in _CACHED_LLM_INSTANCES:
-            _CACHED_LLM_INSTANCES[provider] = get_llm(provider=provider)
-        llm = _CACHED_LLM_INSTANCES[provider]
+    llm = _get_cached_llm(provider=provider, llm_instance=llm_instance)
 
     print(f"[RAG Step 3/3] Calling LLM ({provider}) for response generation...")
     raw_answer = llm.generate(

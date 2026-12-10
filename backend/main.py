@@ -111,6 +111,9 @@ class ChatResponse(BaseModel):
     latency: float
     version: str
     question: str
+    llm_calls: Optional[int] = None
+    retries: Optional[int] = None
+    top_score: Optional[float] = None
 
 
 # ==============================================================================
@@ -125,11 +128,13 @@ def health_check():
     """
     chroma_status = "unknown"
     try:
-        import chromadb
-        client = chromadb.PersistentClient(path="chroma_db")
-        collections = client.list_collections()
-        has_college = any(c.name == "college" for c in collections)
-        chroma_status = "connected (collection 'college' present)" if has_college else "connected (collection 'college' empty)"
+        from retrieve import _col
+        chunk_count = _col.count()
+        chroma_status = (
+            f"connected (collection 'college' present, {chunk_count} chunks)"
+            if chunk_count > 0
+            else "connected (collection 'college' empty)"
+        )
     except Exception as e:
         chroma_status = f"unavailable: {e}"
 
@@ -214,6 +219,9 @@ def chat_endpoint(payload: ChatRequest, request: Request):
             latency=result["latency"],
             version=result["version"],
             question=result["question"],
+            llm_calls=result.get("llm_calls"),
+            retries=result.get("retries"),
+            top_score=result.get("top_score"),
         )
     except Exception as e:
         print(f"[Chat Error] Exception during /chat processing: {e}")

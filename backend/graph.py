@@ -229,6 +229,23 @@ def classify_node(state: GraphState, llm: BaseLLM) -> GraphState:
     t0 = time.perf_counter()
     q = state.get("question", "").strip()
 
+    # Fast-path obvious greetings, gratitude, and farewells without an LLM call
+    from backend.rag import check_small_talk
+    small_talk_reply = check_small_talk(q)
+    if small_talk_reply:
+        t_elapsed = time.perf_counter() - t0
+        print(
+            f"[LangGraph Node: classify] Time: {t_elapsed:.3f}s | LLM Calls: 0 | "
+            f"Classification: 'greeting' (small-talk fast-path)"
+        )
+        state["classification"] = "greeting"
+        state["rewritten_query"] = q
+        state["reply"] = small_talk_reply
+        state["answer"] = small_talk_reply
+        state["sources"] = []
+        state["llm_calls"] = state.get("llm_calls", 0)
+        return state
+
     prompt = f"Student Query: {q}\n\nReturn JSON:"
     raw_response = _call_llm(llm, prompt=prompt, system_instruction=CLASSIFY_REWRITE_SYSTEM, temperature=0.1)
     llm_calls = state.get("llm_calls", 0) + 1
