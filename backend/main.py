@@ -94,9 +94,15 @@ def check_rate_limit(client_ip: str):
 # Request & Response Schemas
 # ==============================================================================
 
+class HistoryMessage(BaseModel):
+    role: str = Field(..., description="'user' or 'assistant'")
+    content: str = Field(..., max_length=1000)
+
+
 class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=300, description="College query from user (max 300 chars)")
     version: Optional[str] = Field("v3", description="Prompt version: 'v1', 'v2', 'v3', or 'v4'")
+    history: List[HistoryMessage] = Field(default_factory=list, max_length=10, description="Recent conversation turns")
 
 
 class SourceItem(BaseModel):
@@ -212,7 +218,8 @@ def chat_endpoint(payload: ChatRequest, request: Request):
         v = "v3"
 
     try:
-        result = answer(question=q, version=v)
+        history_dicts = [{"role": m.role, "content": m.content} for m in payload.history[-6:]]
+        result = answer(question=q, version=v, history=history_dicts)
         return ChatResponse(
             answer=result["answer"],
             sources=[SourceItem(**s) for s in result["sources"]],

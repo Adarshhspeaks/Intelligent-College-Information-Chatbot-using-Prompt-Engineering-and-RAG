@@ -15,7 +15,9 @@ import {
   AlertCircle,
   Sun,
   Moon,
-  ChevronDown
+  ChevronDown,
+  ThumbsUp,
+  ThumbsDown
 } from 'lucide-react';
 
 const API_BASE_URL = '';
@@ -23,9 +25,9 @@ const API_BASE_URL = '';
 const SUGGESTED_QUESTIONS = [
   "What is the annual tuition fee for B.Tech CSE at GIFT?",
   "What are the hostel fees and caution money per semester?",
+  "B.Tech CSE ki annual tuition fee kitni hai?",
+  "Hostel aur mess ka kharcha kitna hai?",
   "What are the eligibility guidelines for working professionals at GIFT?",
-  "What scholarship percentage is offered to ladies by Balaram Panda Trust?",
-  "What salary package was offered by Federal Bank during campus placement?",
   "What is the NAAC accreditation grade of GIFT Autonomous?"
 ];
 
@@ -229,9 +231,22 @@ function BotAnswer({ text, shouldReduceMotion }) {
   );
 }
 
+const getInitialMessages = () => {
+  try {
+    const saved = localStorage.getItem('gift-rag-messages');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return [];
+};
+
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme);
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(getInitialMessages);
   const [inputQuery, setInputQuery] = useState('');
   const [selectedVersion, setSelectedVersion] = useState('v3');
   const [isVersionMenuOpen, setIsVersionMenuOpen] = useState(false);
@@ -256,6 +271,14 @@ export default function App() {
       // Ignore storage errors
     }
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('gift-rag-messages', JSON.stringify(messages.slice(-40)));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [messages]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -340,6 +363,11 @@ export default function App() {
     }, 8000);
 
     try {
+      const historyPayload = messages.slice(-6).map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'assistant',
+        content: (m.text || '').slice(0, 1000),
+      }));
+
       const response = await fetch(`${API_BASE_URL}/chat`, {
         method: 'POST',
         headers: {
@@ -348,6 +376,7 @@ export default function App() {
         body: JSON.stringify({
           question: query,
           version: selectedVersion,
+          history: historyPayload,
         }),
       });
 
@@ -417,9 +446,22 @@ export default function App() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const handleFeedback = (id, rating) => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === id ? { ...m, feedback: m.feedback === rating ? null : rating } : m
+      )
+    );
+  };
+
   const clearChat = () => {
     setMessages([]);
     setErrorBanner('');
+    try {
+      localStorage.removeItem('gift-rag-messages');
+    } catch {
+      // Ignore storage errors
+    }
     setTimeout(() => textareaRef.current?.focus(), 50);
   };
 
@@ -852,25 +894,47 @@ export default function App() {
                             )}
                           </div>
 
-                          <button
-                            type="button"
-                            className="copy-action-btn"
-                            onClick={() => copyToClipboard(cleanDisplayAnswer(msg.text), msg.id)}
-                            title="Copy response to clipboard"
-                            aria-label="Copy response"
-                          >
-                            {copiedId === msg.id ? (
-                              <>
-                                <Check size={11} className="copy-icon-success" />
-                                <TextRoll text="[ Copied ]" />
-                              </>
-                            ) : (
-                              <>
-                                <Copy size={11} />
-                                <TextRoll text="[ Copy ]" />
-                              </>
-                            )}
-                          </button>
+                          <div className="footer-meta-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <button
+                              type="button"
+                              className="copy-action-btn"
+                              onClick={() => handleFeedback(msg.id, 'up')}
+                              title="Helpful response"
+                              aria-label="Thumbs up"
+                              style={msg.feedback === 'up' ? { color: 'var(--accent)' } : undefined}
+                            >
+                              <ThumbsUp size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              className="copy-action-btn"
+                              onClick={() => handleFeedback(msg.id, 'down')}
+                              title="Needs improvement"
+                              aria-label="Thumbs down"
+                              style={msg.feedback === 'down' ? { color: '#ef4444' } : undefined}
+                            >
+                              <ThumbsDown size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              className="copy-action-btn"
+                              onClick={() => copyToClipboard(cleanDisplayAnswer(msg.text), msg.id)}
+                              title="Copy response to clipboard"
+                              aria-label="Copy response"
+                            >
+                              {copiedId === msg.id ? (
+                                <>
+                                  <Check size={11} className="copy-icon-success" />
+                                  <TextRoll text="[ Copied ]" />
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={11} />
+                                  <TextRoll text="[ Copy ]" />
+                                </>
+                              )}
+                            </button>
+                          </div>
                         </footer>
                       </div>
                     )}

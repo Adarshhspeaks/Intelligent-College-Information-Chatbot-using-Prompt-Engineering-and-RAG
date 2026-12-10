@@ -142,6 +142,7 @@ def answer(
     version: str = "v3",
     provider: str = "gemini",
     llm_instance: Optional[BaseLLM] = None,
+    history: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     """
     Executes the RAG pipeline.
@@ -157,9 +158,9 @@ def answer(
     if v_norm not in {"v1", "v2", "v3", "v4"}:
         v_norm = "v3"
 
-    # Check TTL cache when using default singleton LLM
+    # Check TTL cache when using default singleton LLM and no conversation history
     cache_key = None
-    if llm_instance is None:
+    if llm_instance is None and not history:
         norm_q = " ".join(question.lower().split())
         cache_key = (v_norm, provider.lower().strip(), norm_q)
         cached = _RESPONSE_CACHE.get(cache_key)
@@ -179,6 +180,7 @@ def answer(
             question=question,
             provider=provider,
             llm_instance=llm,
+            history=history,
         )
         if cache_key is not None and res.get("answer"):
             if len(_RESPONSE_CACHE) >= _CACHE_MAX_SIZE:
@@ -219,6 +221,9 @@ def answer(
         context_chunks=chunks,
         version=v_norm,
     )
+    if history and v_norm in {"v2", "v3"}:
+        recent = "\n".join(f"{m.get('role', 'user').capitalize()}: {m.get('content', '')}" for m in history[-4:])
+        user_prompt = f"Recent Conversation:\n{recent}\n\n{user_prompt}"
     t_prompt = time.perf_counter() - t_prompt_start
     print(f"[RAG Step 2/3] Prompt build ({v_norm}) completed in {t_prompt:.3f}s")
 

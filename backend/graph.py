@@ -66,6 +66,7 @@ FALLBACK_ANSWER: str = "I do not know, contact the college office at info@gift.e
 # ==============================================================================
 class GraphState(TypedDict, total=False):
     question: str
+    history: List[Dict[str, str]]
     rewritten_query: str
     classification: str     # "greeting" | "off_topic" | "college"
     reply: str
@@ -246,7 +247,13 @@ def classify_node(state: GraphState, llm: BaseLLM) -> GraphState:
         state["llm_calls"] = state.get("llm_calls", 0)
         return state
 
-    prompt = f"Student Query: {q}\n\nReturn JSON:"
+    history = state.get("history") or []
+    history_block = ""
+    if history:
+        recent = "\n".join(f"{m.get('role', 'user').capitalize()}: {m.get('content', '')}" for m in history[-4:])
+        history_block = f"Recent Conversation:\n{recent}\n\n"
+
+    prompt = f"{history_block}Student Query: {q}\n\nReturn JSON:"
     raw_response = _call_llm(llm, prompt=prompt, system_instruction=CLASSIFY_REWRITE_SYSTEM, temperature=0.1)
     llm_calls = state.get("llm_calls", 0) + 1
 
@@ -672,6 +679,7 @@ def run_graph(
     question: str,
     provider: str = "gemini",
     llm_instance: Optional[BaseLLM] = None,
+    history: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     """
     Executes the v4 Agentic RAG pipeline.
@@ -688,6 +696,7 @@ def run_graph(
 
     initial_state: GraphState = {
         "question": question,
+        "history": history or [],
         "rewritten_query": "",
         "classification": "college",
         "reply": "",
