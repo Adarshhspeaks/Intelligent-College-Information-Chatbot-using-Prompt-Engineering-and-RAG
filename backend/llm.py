@@ -63,7 +63,7 @@ class GeminiLLM(BaseLLM):
         # GEMINI_API_KEY and GEMINI_MODEL come only from environment variables
         raw_key = api_key or os.getenv("GEMINI_API_KEY") or ""
         self.api_key = raw_key.strip()
-        raw_model = model_name or os.getenv("GEMINI_MODEL") or "gemini-flash-lite-latest"
+        raw_model = model_name or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash-lite"
         self.model_name = raw_model.strip()
         self.client = None
 
